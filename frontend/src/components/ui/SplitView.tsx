@@ -1,10 +1,15 @@
-import { forwardRef, type CSSProperties, type ReactNode } from 'react';
+import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { useBack } from '@/hooks/useAppNavigation';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { cn } from '@/lib/cn';
+
+/** `lg:gap-5`. */
+const GAP_PX = 20;
+/** What the main pane keeps: about the width of a phone, for which every pane has a layout. */
+const MAIN_MIN_PX = 360;
 
 interface SplitViewProps {
   /** The resizable side pane (a list, a panel). Without it the main pane takes the full width. */
@@ -13,7 +18,7 @@ interface SplitViewProps {
   children?: ReactNode;
   /** Local storage key that remembers the side pane's width. */
   storageKey: string;
-  /** Width in px: default, smallest and largest. */
+  /** Width in px: default, smallest and largest; in a narrow window less, so that the main pane stays usable. */
   width: { initial: number; min: number; max: number };
   /** The side pane sits right of the main pane (default: left). */
   asideEnd?: boolean;
@@ -25,7 +30,7 @@ interface SplitViewProps {
 /**
  * Two panes side by side from lg (1024 px): a side pane (list or panel) and the main pane. A handle on the
  * edge between them drags the side pane's width, which is remembered per view; arrow keys move it, a
- * double-click resets it. Below lg the panes stack (each page decides which one a phone shows).
+ * double-click resets it. A remembered width the window has no room for is shown narrower and kept. Below lg the panes stack (each page decides which one a phone shows).
  * Every list-and-detail or panel layout uses this, so they all resize the same way.
  */
 export const SplitView = forwardRef<HTMLDivElement, SplitViewProps>(function SplitView(
@@ -36,21 +41,36 @@ export const SplitView = forwardRef<HTMLDivElement, SplitViewProps>(function Spl
     storage: 'local',
     isValid: (v) => typeof v === 'number' && v >= limits.min && v <= limits.max,
   });
+  const box = useRef<HTMLDivElement>(null);
+  useImperativeHandle(ref, () => box.current!);
+  const [room, setRoom] = useState(Infinity);
+  const split = Boolean(aside && children);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!split || !el) return;
+    const measure = () => setRoom(el.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [split]);
+  const max = Math.max(limits.min, Math.min(limits.max, room - GAP_PX - MAIN_MIN_PX));
+  const shownWidth = Math.min(width, max);
   const side = aside ? (
     <div className={cn('relative min-w-0', asideClassName)}>
       {aside}
-      {children && <ResizeHandle width={width} limits={limits} asideEnd={asideEnd} onChange={setWidth} />}
+      {children && <ResizeHandle width={shownWidth} limits={{ ...limits, max }} asideEnd={asideEnd} onChange={setWidth} />}
     </div>
   ) : null;
   return (
     <div
-      ref={ref}
+      ref={box}
       className={cn(
         'lg:grid lg:gap-5',
-        side && children && (asideEnd ? 'lg:grid-cols-[minmax(0,1fr)_min(var(--split-w),65%)]' : 'lg:grid-cols-[min(var(--split-w),65%)_minmax(0,1fr)]'),
+        split && (asideEnd ? 'lg:grid-cols-[minmax(0,1fr)_var(--split-w)]' : 'lg:grid-cols-[var(--split-w)_minmax(0,1fr)]'),
         className,
       )}
-      style={{ ...style, ['--split-w' as string]: `${width}px` }}
+      style={{ ...style, ['--split-w' as string]: `${shownWidth}px` }}
     >
       {!asideEnd && side}
       {children}
@@ -71,7 +91,11 @@ function ResizeHandle({
   onChange: (width: number) => void;
 }) {
   const { t } = useTranslation();
-  const clamp = (w: number) => Math.round(Math.min(limits.max, Math.max(limits.min, w)));
+  /** At the limit nothing changes, so a wider remembered width stays for a wider window. */
+  const resize = (w: number) => {
+    const next = Math.round(Math.min(limits.max, Math.max(limits.min, w)));
+    if (next !== width) onChange(next);
+  };
   // Dragging toward the main pane widens the side pane: rightwards for a left pane, leftwards for a right one.
   const sign = asideEnd ? -1 : 1;
   return (
@@ -89,7 +113,7 @@ function ResizeHandle({
         const startWidth = width;
         const target = e.currentTarget;
         target.setPointerCapture(e.pointerId);
-        const move = (ev: PointerEvent) => onChange(clamp(startWidth + sign * (ev.clientX - startX)));
+        const move = (ev: PointerEvent) => resize(startWidth + sign * (ev.clientX - startX));
         const up = () => {
           target.removeEventListener('pointermove', move);
           target.removeEventListener('pointerup', up);
@@ -103,7 +127,7 @@ function ResizeHandle({
       onKeyDown={(e) => {
         if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
           e.preventDefault();
-          onChange(clamp(width + sign * (e.key === 'ArrowRight' ? 24 : -24)));
+          resize(width + sign * (e.key === 'ArrowRight' ? 24 : -24));
         }
       }}
       className={cn(

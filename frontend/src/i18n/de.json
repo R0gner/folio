@@ -809,6 +809,7 @@
     "treemapView": "Treemap",
     "categories": "Kategorien",
     "unassigned": "Nicht zugeordnet",
+    "overAssigned": "Zu mehr als 100 % zugeordnet: {{names}}. Das zählt mit mehr als dem eigenen Wert, deshalb ergeben die Kategorien zusammen nicht den Gesamtwert.",
     "empty": "In dieser Portfolio-Datei sind keine Klassifizierungen vorhanden",
     "chartType": "Diagrammtyp",
     "breadcrumb": "Pfad der Aufteilung",
@@ -1411,6 +1412,8 @@
     "undo": "Rückgängig"
   },
   "accounts": {
+    "notFound": "Dieses Konto oder Depot gibt es nicht mehr",
+    "toList": "Zur Liste",
     "title": "Konten & Depots",
     "subtitle": "Aktueller Stand jedes Kontos und Depots",
     "cashAccounts": "Konten",

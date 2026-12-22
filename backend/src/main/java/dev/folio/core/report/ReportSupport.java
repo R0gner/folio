@@ -5,15 +5,21 @@ import static dev.folio.core.PpNumberUtil.round2;
 import dev.folio.core.PpNumberUtil;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.BuySellEntry;
 import name.abuchen.portfolio.model.Classification;
+import name.abuchen.portfolio.model.InvestmentVehicle;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.SecurityPrice;
 import name.abuchen.portfolio.model.PortfolioTransaction;
+import name.abuchen.portfolio.model.Taxonomy;
 import name.abuchen.portfolio.model.Transaction;
 import name.abuchen.portfolio.model.TransactionPair;
+import name.abuchen.portfolio.snapshot.AssetPosition;
 import name.abuchen.portfolio.snapshot.ClientSnapshot;
 import name.abuchen.portfolio.snapshot.filter.ReadOnlyAccount;
 import name.abuchen.portfolio.snapshot.filter.ReadOnlyPortfolio;
@@ -44,6 +50,30 @@ final class ReportSupport {
     /** Share of {@code value} in {@code total} as a rounded weight; null when the total is not positive. */
     static Double share(double value, double total) {
         return total > 0.0 ? PpNumberUtil.weight(value / total) : null;
+    }
+
+    /**
+     * Names of the positions that the categories together count with more than their value. PP only marks
+     * such weights in its editor and adds up to more than the total as well.
+     */
+    static List<String> overAssigned(Taxonomy taxonomy, ClientSnapshot snapshot) {
+        Map<InvestmentVehicle, Integer> weights = new HashMap<>();
+        for (Classification category : taxonomy.getRoot().getChildren()) {
+            category.accept(new Taxonomy.Visitor() {
+                @Override
+                public void visit(Classification classification, Classification.Assignment assignment) {
+                    weights.merge(assignment.getInvestmentVehicle(), assignment.getWeight(), Integer::sum);
+                }
+            });
+        }
+        Map<InvestmentVehicle, AssetPosition> positions = snapshot.getPositionsByVehicle();
+        return weights.entrySet().stream()
+            .filter(e -> e.getValue() > Classification.ONE_HUNDRED_PERCENT)
+            .map(e -> positions.get(e.getKey()))
+            .filter(p -> p != null && !p.getValuation().isZero())
+            .map(AssetPosition::getDescription)
+            .sorted()
+            .toList();
     }
 
     /**

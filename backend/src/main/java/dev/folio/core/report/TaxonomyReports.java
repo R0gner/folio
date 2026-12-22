@@ -98,6 +98,7 @@ public final class TaxonomyReports {
                 taxonomy.getName(),
                 round2(totalValue),
                 round2(unassigned),
+                ReportSupport.overAssigned(taxonomy, snapshot),
                 topNodes
             ));
         }

@@ -10091,6 +10091,13 @@
           "taxonomyName" : {
             "type" : "string"
           },
+          "overAssigned" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "description" : "Names of the positions assigned to more than 100 %: they count with more than their value, so the categories do not add up to the total."
+          },
           "groups" : {
             "type" : "array",
             "items" : {
@@ -10102,6 +10109,7 @@
         "required" : [
           "taxonomyId",
           "taxonomyName",
+          "overAssigned",
           "groups"
         ]
       },
@@ -13704,6 +13712,13 @@
           "unassignedValue" : {
             "type" : "number"
           },
+          "overAssigned" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "description" : "Names of the positions assigned to more than 100 %: they count in `totalValue` with more than their value."
+          },
           "amountToInvest" : {
             "type" : "number"
           },
@@ -13732,6 +13747,7 @@
           "taxonomyName",
           "totalValue",
           "unassignedValue",
+          "overAssigned",
           "amountToInvest",
           "weightsComplete",
           "categories",
@@ -15780,6 +15796,13 @@
           "unassignedValue" : {
             "type" : "number"
           },
+          "overAssigned" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "description" : "Names of the positions assigned to more than 100 %: they count with more than their value, so the categories do not add up to the total."
+          },
           "categories" : {
             "type" : "array",
             "items" : {
@@ -15792,6 +15815,7 @@
           "name",
           "totalValue",
           "unassignedValue",
+          "overAssigned",
           "categories"
         ]
       },

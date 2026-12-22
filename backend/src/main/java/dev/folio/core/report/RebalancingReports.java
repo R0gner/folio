@@ -49,6 +49,7 @@ public final class RebalancingReports {
             taxonomy.getId(), taxonomy.getName(),
             PpNumberUtil.money(root.actual),
             unassigned(snapshot, taxonomy),
+            ReportSupport.overAssigned(taxonomy, snapshot),
             amountToInvest.doubleValue(),
             weightsComplete(root),
             root.children.stream().map(child -> category(child, root)).toList(),

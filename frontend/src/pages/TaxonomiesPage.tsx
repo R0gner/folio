@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router-dom';
 import { TaxonomyHistoryChart, type HistoryUnit } from '@/components/charts/TaxonomyHistoryChart';
 import { TreemapChart } from '@/components/charts/TreemapChart';
 import { DrilldownDonut } from '@/components/domain/DrilldownDonut';
+import { OverAssignedNotice } from '@/components/domain/OverAssignedNotice';
 import { RebalancingView } from '@/components/domain/RebalancingView';
 import { TaxonomyTree } from '@/components/domain/TaxonomyTree';
 import { TimeframeBar } from '@/components/domain/TimeframeBar';
@@ -229,6 +230,7 @@ export function TaxonomiesPage() {
                         )}
                       </CardHeader>
                       <CardContent className={viewMode === 'history' ? 'px-1 pb-2.5 md:px-4 md:pb-4' : undefined}>
+                        <OverAssignedNotice names={activeTaxonomy.overAssigned} className={cn('mb-3', viewMode === 'history' && 'mx-2.5 md:mx-0')} />
                         {viewMode === 'history' ? (
                           <QueryState
                             query={historyQuery}

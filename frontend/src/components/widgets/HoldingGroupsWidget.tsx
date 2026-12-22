@@ -1,5 +1,6 @@
 import { Layers } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { OverAssignedNotice } from '@/components/domain/OverAssignedNotice';
 import { ChangeBadge, CompactRow } from '@/components/domain/SecurityRows';
 import { ListSkeleton, QueryState } from '@/components/ui/QueryState';
 import { pastPeriodEnd, usePortfolio } from '@/hooks/usePortfolioContext';
@@ -27,22 +28,25 @@ function HoldingGroupsContent({ options, ...header }: WidgetContentProps) {
         emptyTitle={t(filter !== 'all' ? 'holdings.empty' : 'holdings.none')}
       >
         {({ grouping, currency }) => (
-          <div className="divide-y divide-border pb-1 md:px-5 md:pb-3">
-            {grouping?.groups.map((group) => (
-              <CompactRow
-                key={group.id}
-                color={group.color}
-                name={group.name}
-                detail={[
-                  formatPercent(group.weight, locale, { isRatio: true, fractionDigits: 1 }),
-                  t('holdings.count', { count: group.holdings.length + group.cashAccounts.length }),
-                ].join(' · ')}
-                value={formatCurrency(group.value, currency, locale)}
-              >
-                <ChangeBadge change={group.unrealizedGainPct} />
-              </CompactRow>
-            ))}
-          </div>
+          <>
+            <OverAssignedNotice names={grouping?.overAssigned ?? []} className="mx-3.5 mb-2 md:mx-5" />
+            <div className="divide-y divide-border pb-1 md:px-5 md:pb-3">
+              {grouping?.groups.map((group) => (
+                <CompactRow
+                  key={group.id}
+                  color={group.color}
+                  name={group.name}
+                  detail={[
+                    formatPercent(group.weight, locale, { isRatio: true, fractionDigits: 1 }),
+                    t('holdings.count', { count: group.holdings.length + group.cashAccounts.length }),
+                  ].join(' · ')}
+                  value={formatCurrency(group.value, currency, locale)}
+                >
+                  <ChangeBadge change={group.unrealizedGainPct} />
+                </CompactRow>
+              ))}
+            </div>
+          </>
         )}
       </QueryState>
     </TaxonomyTile>

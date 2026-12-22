@@ -381,7 +381,7 @@ Aggregates top-level KPIs and an allocation summary for the Overview dashboard.
 ### `GET /api/v1/files/{id}/holdings`
 Query params: `filter`, `to` (or `asOf`), `currency`, `includeZero` / `includeClosed` (boolean, default `false` — either alias includes closed positions with `shares == 0`), `groupBy` (id of a classification from `GET /taxonomies`; unknown: `404 taxonomy-not-found`).
 
-With `groupBy` the report also has `grouping` (else `null`): the same positions by the classification's top-level categories, like PP's statement of assets grouped by a taxonomy. `groups` follow the order of the classification, `$unassigned$` comes last, categories without a position are left out. Each has `value`, `weight`, `costBasis`, `unrealizedGain`, `unrealizedGainPct` (gain against cost), `cashValue`, `cashWeight`, `holdings` and `cashAccounts`. A position assigned to several categories is in each of them with its part of shares, value, cost and gain, and `parts` (by uuid, `0.6` = 60 %) names that part; prices and returns stay those of the whole position. Assignments above 100 % count in full, as in PP, so the groups then exceed `totalValue`. Closed positions are listed where they are assigned.
+With `groupBy` the report also has `grouping` (else `null`): the same positions by the classification's top-level categories, like PP's statement of assets grouped by a taxonomy. `groups` follow the order of the classification, `$unassigned$` comes last, categories without a position are left out. Each has `value`, `weight`, `costBasis`, `unrealizedGain`, `unrealizedGainPct` (gain against cost), `cashValue`, `cashWeight`, `holdings` and `cashAccounts`. A position assigned to several categories is in each of them with its part of shares, value, cost and gain, and `parts` (by uuid, `0.6` = 60 %) names that part; prices and returns stay those of the whole position. Assignments above 100 % count in full, as in PP, so the groups then exceed `totalValue`; `overAssigned` names those positions. Cost and gain follow the same part as the value (PP spreads its gain so that the parts add up to the whole, which then does not fit the value). Closed positions are listed where they are assigned.
 
 Like PP's statement of assets, `totalValue` = `securitiesValue` + `cashValue`, and every `weight` (holdings, `cashAccounts`, `cashWeight`) is a share of `totalValue`, so they add up to 1. While `totalValue` is not positive every weight is `null` (no meaningful share). PP states are reported, not hidden:
 - **Negative position** (a depot sold or transferred out more shares than it held): the security stays in the list with its negative `shares` and PP's (negative) `marketValue`, `closed: false`, and `negativeShares: true` (set whenever one depot holds negative shares of it, PP's consistency check).
@@ -938,6 +938,7 @@ Returns all taxonomies in the portfolio file with hierarchical category allocati
       "name": "Asset Classes",
       "totalValue": 127920.65,
       "unassignedValue": 0.0,
+      "overAssigned": [],
       "categories": [
         {
           "id": "cat-uuid-1",
@@ -985,7 +986,7 @@ Returns all taxonomies in the portfolio file with hierarchical category allocati
   ]
 }
 ```
-*Note:* `positions` lists all securities (`type: "security"`) and accounts (`type: "account"`) directly assigned to that category node (sorted descending by `marketValue`, in the active reporting `currency`, respecting `filter`). Multi-level taxonomies populate `children` (with their own `actualValue` and `positions`) as well as any direct `positions` at every level, including the `Unassigned` (`"$unassigned$"`) node when present. Like PP's taxonomy view, negative positions (loans, overdrawn accounts) count with their negative value, so top-level `actualWeight`s (including `Unassigned`, which can itself be negative) add up to 1 of the net `totalValue`; a single category can then exceed 100 %.
+*Note:* `positions` lists all securities (`type: "security"`) and accounts (`type: "account"`) directly assigned to that category node (sorted descending by `marketValue`, in the active reporting `currency`, respecting `filter`). Multi-level taxonomies populate `children` (with their own `actualValue` and `positions`) as well as any direct `positions` at every level, including the `Unassigned` (`"$unassigned$"`) node when present. Like PP's taxonomy view, negative positions (loans, overdrawn accounts) count with their negative value, so top-level `actualWeight`s (including `Unassigned`, which can itself be negative) add up to 1 of the net `totalValue`; a single category can then exceed 100 %. `overAssigned` names the positions assigned to more than 100 % in total. As in PP they count in every category with the full assigned part, so the categories then add up to more than `totalValue` (empty list: they add up).
 
 ### `GET /api/v1/files/{id}/taxonomies/{taxonomyId}/rebalancing`
 Query params: `filter`, `to` (or `asOf`), `currency`, `amountToInvest` (reporting currency, at most 2 decimals, negative to withdraw, default 0), `includeNotHeld` (default `true`). MCP: `folio_get_rebalancing`.
@@ -1001,6 +1002,7 @@ Target against actual value of every category, and what to buy or sell to get th
   "taxonomyName": "Asset Classes",
   "totalValue": 30000.0,
   "unassignedValue": 0.0,
+  "overAssigned": [],
   "amountToInvest": 0.0,
   "weightsComplete": true,
   "categories": [
@@ -1011,7 +1013,7 @@ Target against actual value of every category, and what to buy or sell to get th
   ]
 }
 ```
-- `totalValue` is the value of everything assigned; `unassignedValue` is left out of the targets and is the same as in `/taxonomies`. Something assigned to more than 100 % counts in `totalValue` with more than its value, as in PP.
+- `totalValue` is the value of everything assigned; `unassignedValue` is left out of the targets and is the same as in `/taxonomies`. Something assigned to more than 100 % counts in `totalValue` with more than its value, as in PP; `overAssigned` names it.
 - `targetWeight` and `actualWeight` are shares of the parent category. Securities assigned to a category beside its sub-categories are taken off before the rest is shared out, so `targetValue` can differ from `targetWeight` × the parent's target.
 - `change` is target minus actual: positive = buy, negative = sell. The amounts of the categories are independent of whether a security can move them.
 - `weightsComplete: false`: the weights of the (sub-)categories do not add up to 100 %, so the amounts do not cancel out.

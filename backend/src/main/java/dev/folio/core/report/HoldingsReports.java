@@ -181,8 +181,10 @@ public final class HoldingsReports {
 
     /**
      * Groups as PP's statement of assets does ({@code GroupByTaxonomy}, {@code StatementOfAssetsViewer}): a position
-     * divided among categories counts in each with its part of shares, value and gain. PP leaves out positions
+     * divided among categories counts in each with its part of shares, value, cost and gain. PP leaves out positions
      * without a value; those in {@code holdings} (closed ones on request) are listed where they are assigned.
+     * One assigned to 70 % and 50 % counts so in all of them. PP does that only for shares and value and spreads the
+     * gain 70:50, which then does not fit the value; without such positions both are the same.
      */
     private static HoldingsGrouping grouping(Taxonomy taxonomy, ClientSnapshot snapshot,
                                              LazySecurityPerformanceSnapshot secPerf, List<HoldingItem> holdings,
@@ -196,17 +198,17 @@ public final class HoldingsReports {
 
         Map<String, AssetCategory> valued = new HashMap<>();
         Map<String, Long> wholeShares = new HashMap<>();
-        Map<String, Long> groupedShares = new HashMap<>();
+        Set<String> grouped = new HashSet<>();
         snapshot.getPositionsByVehicle().values().forEach(p -> wholeShares.put(uuid(p), p.getPosition().getShares()));
         for (AssetCategory category : snapshot.groupByTaxonomy(taxonomy).asList()) {
             valued.put(category.getClassification().getId(), category);
-            category.getPositions().forEach(p -> groupedShares.merge(uuid(p), p.getPosition().getShares(), Long::sum));
+            category.getPositions().forEach(p -> grouped.add(uuid(p)));
         }
 
         // Listed positions PP has no value for: by category, the rest stays for "unassigned".
         Set<String> unvalued = new HashSet<>(itemByUuid.keySet());
         unvalued.addAll(cashByUuid.keySet());
-        unvalued.removeAll(groupedShares.keySet());
+        unvalued.removeAll(grouped);
         Map<String, Set<String>> unvaluedByCategory = new HashMap<>();
         Set<String> assigned = new HashSet<>();
         List<Classification> categories = ClientViews.children(taxonomy.getRoot());
@@ -249,12 +251,11 @@ public final class HoldingsReports {
                     cash.add(divided ? part(account, value, (double) shares / whole, totalValue) : account);
                 } else if (item != null) {
                     LazySecurityPerformanceRecord record = recordByUuid.get(uuid);
-                    long grouped = groupedShares.get(uuid);
-                    Money itemCost = part(record.getCost(CostMethod.FIFO, TaxesAndFees.INCLUDED), shares, grouped);
-                    Money itemGain = part(record.getCapitalGainsOnHoldings(CostMethod.FIFO), shares, grouped);
+                    Money itemCost = part(record.getCost(CostMethod.FIFO, TaxesAndFees.INCLUDED), shares, whole);
+                    Money itemGain = part(record.getCapitalGainsOnHoldings(CostMethod.FIFO), shares, whole);
                     cost.add(itemCost);
                     gain.add(itemGain);
-                    items.add(divided ? part(item, record, shares, grouped, value, itemCost, itemGain, totalValue) : item);
+                    items.add(divided ? part(item, record, shares, whole, value, itemCost, itemGain, totalValue) : item);
                 } else {
                     continue;
                 }
@@ -290,7 +291,8 @@ public final class HoldingsReports {
                 parts
             ));
         }
-        return new HoldingsGrouping(taxonomy.getId(), taxonomy.getName(), groups);
+        return new HoldingsGrouping(taxonomy.getId(), taxonomy.getName(),
+            ReportSupport.overAssigned(taxonomy, snapshot), groups);
     }
 
     /** A filtered client wraps accounts in read-only copies with fresh uuids. */
@@ -300,8 +302,8 @@ public final class HoldingsReports {
     }
 
     /**
-     * An amount of the whole position for some of its shares, like PP's statement of assets. In double from the
-     * start: PP multiplies cents by scaled shares as longs, which overflows for large positions.
+     * An amount of the whole position for some of its shares. In double from the start: PP multiplies cents by
+     * scaled shares as longs, which overflows for large positions.
      */
     private static Money part(Money whole, long shares, long allShares) {
         return shares == allShares ? whole

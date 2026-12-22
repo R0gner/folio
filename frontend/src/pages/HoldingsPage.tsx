@@ -10,6 +10,7 @@ import { CHART_PALETTE } from '@/components/charts/chartTheme';
 import { AS_OF_STICKY_TOP, AsOfNotice, AsOfPicker } from '@/components/domain/AsOfPicker';
 import { FigureInfo } from '@/components/domain/FigureInfo';
 import { GroupByPicker } from '@/components/domain/GroupByPicker';
+import { OverAssignedNotice } from '@/components/domain/OverAssignedNotice';
 import { holdingsShareModel } from '@/components/share/holdingsShareModel';
 import { ringShareModel } from '@/components/share/ringShareModel';
 import { Page, PageSection } from '@/components/layout/Page';
@@ -710,6 +711,7 @@ export function HoldingsPage() {
                   info={<FigureInfo figures={explained} ofSecurity className="max-md:hidden" />}
                   views={viewSwitch}
                 />
+                <OverAssignedNotice names={data?.grouping?.overAssigned ?? []} className="m-3.5 md:mx-4" />
                 <PagedList
                   rows={rows}
                   columns={columns}
