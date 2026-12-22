@@ -386,7 +386,8 @@
       "longestRecovery": "Längste Erholung",
       "semiVolatility": "Semivolatilität",
       "sharpeRatio": "Sharpe-Ratio",
-      "highestValue": "Höchster Wert"
+      "highestValue": "Höchster Wert",
+      "turnoverRate": "Umschlagsrate"
     },
     "done": "Fertig",
     "tiles": "Kacheln",
@@ -730,7 +731,14 @@
     "count_other": "{{count}} Trades",
     "incomplete": "Trades unvollständig",
     "sellWithoutHoldings": "mehr verkauft als im Bestand",
-    "transferWithoutHoldings": "mehr ausgebucht als im Bestand"
+    "transferWithoutHoldings": "mehr ausgebucht als im Bestand",
+    "resultProfit": "Gewinn",
+    "resultLoss": "Verlust",
+    "result": "Ergebnis",
+    "lots": "Käufe",
+    "lotsCombined": "Zusammengefasst",
+    "lotsSeparate": "Jeder für sich",
+    "turnover": "{{rate}} umgeschichtet in 12 Monaten"
   },
   "plans": {
     "title": "Sparpläne",

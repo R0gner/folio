@@ -56,9 +56,9 @@
   --folio-accent: #4f46e5;
   --folio-accent-fg: #ffffff;
   --folio-positive: #047857;
-  --folio-positive-bg: rgba(5, 150, 105, 0.1);
+  --folio-positive-bg: #e6f5f0;
   --folio-negative: #cc2222;
-  --folio-negative-bg: rgba(220, 38, 38, 0.1);
+  --folio-negative-bg: #fce9e9;
   --folio-negative-solid: #cc2222;
   --folio-negative-fg: #ffffff;
   --folio-warning: #a34a07;

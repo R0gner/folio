@@ -27,6 +27,10 @@ public final class QueryParams {
     public static final Set<String> TX_SORT_BY = Set.of(
         "date", "type", "security", "account", "shares", "amount", "fees", "taxes");
     public static final Set<String> TRADE_STATUS = Set.of("all", "open", "closed");
+    public static final Set<String> TRADE_RESULT = Set.of("all", "profit", "loss");
+    public static final Set<String> TRADE_LOTS = Set.of("combined", "separate");
+    public static final String TRADE_GROUP_DOC =
+        "Also return the trades in groups with their sums: security, or the id of a taxonomy";
     public static final Set<String> TRADE_SORT_BY = Set.of(
         "entryDate", "exitDate", "security", "shares", "entryValue", "exitValue",
         "profitLoss", "returnPct", "irr", "holdingPeriodDays");

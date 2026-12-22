@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { TradeItem, TradeSortField } from '@/api/types';
+import type { TradeGroup, TradeItem, TradeSortField } from '@/api/types';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import type { DataTableColumn } from '@/components/ui/DataTable';
@@ -9,13 +9,18 @@ import { DetailFields, DetailSheet, RowSheet } from '@/components/ui/DetailSheet
 import { useRowSheet } from '@/hooks/useRowSheet';
 import { PagedList } from '@/components/ui/PagedList';
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
+import { usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import type { SortState } from '@/hooks/useSort';
+import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate, formatDurationDays, formatIrr, formatPercent, formatShares } from '@/lib/format';
 import { shareCountText } from '@/lib/shareCount';
+import { UNASSIGNED_ID } from '@/lib/unassigned';
 
 interface TradesTableProps {
   trades: TradeItem[];
+  /** Shows the trades below the sums of their groups; every group opens and closes on its own. */
+  groups?: readonly TradeGroup[] | null;
   currency: string;
   /** Security column and the sheet's "Zum Wertpapier" (off on the security's own page). */
   showSecurity?: boolean;
@@ -25,12 +30,73 @@ interface TradesTableProps {
   borderedTop?: boolean;
 }
 
+/** A group with its sums, or a trade; `weight` is the share of it that counts in the group it is listed in. */
+type Row = { group: TradeGroup; trade?: undefined } | { group?: TradeGroup; trade: TradeItem; weight: number };
+
+const isStringList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
+
 function pnlTone(value: number): 'positive' | 'negative' | 'default' {
   return value > 0 ? 'positive' : value < 0 ? 'negative' : 'default';
 }
 
+/** The figures of a trade that a group has as well. */
+function ProfitLoss({ of, currency }: { of: Pick<TradeItem, 'profitLoss' | 'returnPct'>; currency: string }) {
+  const { locale } = usePortfolio();
+  const tone = pnlTone(of.profitLoss);
+  return (
+    <div className="flex flex-col items-end gap-0.5">
+      <span
+        className={cn(
+          'text-sm md:text-xs font-semibold md:font-medium tabular-nums',
+          tone === 'positive' ? 'text-positive' : tone === 'negative' ? 'text-negative' : 'text-fg md:text-fg-muted',
+        )}
+      >
+        {formatCurrency(of.profitLoss, currency, locale, { signed: true })}
+      </span>
+      <Badge variant={tone} className="tabular-nums text-[10px] md:text-[11px] max-md:px-1.5 max-md:py-0">
+        {formatPercent(of.returnPct, locale, { signed: true, isRatio: true })}
+      </Badge>
+    </div>
+  );
+}
+
+function Irr({ value }: { value: number | null }) {
+  const { locale } = usePortfolio();
+  const isExtreme = value !== null && Number.isFinite(value) && Math.abs(value) >= 100;
+  const exactTitle = isExtreme ? formatPercent(value, locale, { signed: true, isRatio: true }) : undefined;
+  return <span title={exactTitle}>{formatIrr(value, locale)}</span>;
+}
+
+/** Depot, and how much of the trade counts in this group when its security belongs to several categories. */
+function TradePlace({ trade, weight }: { trade: TradeItem; weight: number }) {
+  const { t } = useTranslation();
+  const { locale } = usePortfolio();
+  const share = weight !== 1 && t('holdings.partInCategory', { percent: formatPercent(weight, locale, { isRatio: true, fractionDigits: 0 }) });
+  const parts = [trade.portfolioName, share].filter(Boolean);
+  return parts.length > 0 && <div className="text-[11px] text-fg-muted truncate">{parts.join(' · ')}</div>;
+}
+
+function GroupName({ group, open }: { group: TradeGroup; open: boolean }) {
+  const { t } = useTranslation();
+  const Arrow = open ? ChevronDown : ChevronRight;
+  return (
+    <div className="flex min-w-0 items-start gap-2">
+      <Arrow className="mt-0.5 h-4 w-4 shrink-0 text-fg-muted" aria-hidden="true" />
+      <div className="min-w-0">
+      <div className="text-sm font-semibold text-fg truncate">
+        {group.id === UNASSIGNED_ID ? t('taxonomies.unassigned') : group.name}
+      </div>
+      <div className="text-[11px] text-fg-muted truncate">
+        {[t('trades.count', { count: group.trades.length }), group.path.join(' › ')].filter(Boolean).join(' · ')}
+      </div>
+      </div>
+    </div>
+  );
+}
+
 export function TradesTable({
   trades,
+  groups,
   currency,
   showSecurity = true,
   sort,
@@ -40,8 +106,24 @@ export function TradesTable({
   const { t } = useTranslation();
   const { locale } = usePortfolio();
   const sheet = useRowSheet<TradeItem>();
+  // Kept while moving to a security and back.
+  const [expanded, setExpanded] = usePersistentState<string[]>('folio.trades.expanded', [], { isValid: isStringList });
 
-  const columns = useMemo<DataTableColumn<TradeItem>[]>(
+  const rows = useMemo<Row[]>(() => {
+    if (!groups) return trades.map((trade) => ({ trade, weight: 1 }));
+    const byId = new Map(trades.map((trade) => [trade.id, trade]));
+    return groups.flatMap((group): Row[] => [
+      { group },
+      ...(expanded.includes(group.id) ? group.trades : []).flatMap(({ tradeId, weight }) => {
+        const trade = byId.get(tradeId);
+        return trade ? [{ group, trade, weight }] : [];
+      }),
+    ]);
+  }, [trades, groups, expanded]);
+
+  const toggle = (id: string) => setExpanded(expanded.includes(id) ? expanded.filter((x) => x !== id) : [...expanded, id]);
+
+  const columns = useMemo<DataTableColumn<Row>[]>(
     () => [
       ...(showSecurity
         ? [
@@ -50,12 +132,15 @@ export function TradesTable({
               header: t('trades.security'),
               sortKey: 'security',
               fill: true,
-              cell: (tr: TradeItem) => (
-                <>
-                  <div className="font-medium text-fg truncate">{tr.securityName}</div>
-                  {tr.portfolioName && <div className="text-[11px] text-fg-subtle truncate">{tr.portfolioName}</div>}
-                </>
-              ),
+              cell: (row: Row) =>
+                row.trade ? (
+                  <div className={cn(row.group && 'pl-6')}>
+                    <div className="font-medium text-fg truncate">{row.trade.securityName}</div>
+                    <TradePlace trade={row.trade} weight={row.weight} />
+                  </div>
+                ) : (
+                  <GroupName group={row.group} open={expanded.includes(row.group.id)} />
+                ),
             },
           ]
         : []),
@@ -63,11 +148,12 @@ export function TradesTable({
         id: 'status',
         header: t('trades.status'),
         cellClassName: 'whitespace-nowrap',
-        cell: (tr) => (
-          <Badge variant={tr.status === 'OPEN' ? 'accent' : 'default'}>
-            {tr.status === 'OPEN' ? t('trades.statusOpen') : t('trades.statusClosed')}
-          </Badge>
-        ),
+        cell: ({ trade: tr }) =>
+          tr && (
+            <Badge variant={tr.status === 'OPEN' ? 'accent' : 'default'}>
+              {tr.status === 'OPEN' ? t('trades.statusOpen') : t('trades.statusClosed')}
+            </Badge>
+          ),
       },
       {
         id: 'entryDate',
@@ -75,7 +161,8 @@ export function TradesTable({
         header: t('trades.start'),
         sortKey: 'entryDate',
         cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
-        cell: (tr) => <span title={formatDate(tr.entryDate, locale)}>{formatDate(tr.entryDate, locale, 'short')}</span>,
+        cell: ({ trade: tr }) =>
+          tr && <span title={formatDate(tr.entryDate, locale)}>{formatDate(tr.entryDate, locale, 'short')}</span>,
       },
       {
         id: 'exitDate',
@@ -83,11 +170,11 @@ export function TradesTable({
         header: t('trades.end'),
         sortKey: 'exitDate',
         cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
-        cell: (tr) =>
-          tr.exitDate ? (
+        cell: ({ trade: tr }) =>
+          tr?.exitDate ? (
             <span title={formatDate(tr.exitDate, locale)}>{formatDate(tr.exitDate, locale, 'short')}</span>
           ) : (
-            '—'
+            tr && '—'
           ),
       },
       {
@@ -97,7 +184,8 @@ export function TradesTable({
         align: 'right',
         sortKey: 'holdingPeriodDays',
         cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
-        cell: (tr) => formatDurationDays(tr.holdingPeriodDays, locale),
+        cell: ({ trade, group }) =>
+          formatDurationDays(trade ? trade.holdingPeriodDays : group.averageHoldingPeriodDays, locale),
       },
       {
         id: 'shares',
@@ -106,7 +194,7 @@ export function TradesTable({
         align: 'right',
         sortKey: 'shares',
         cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
-        cell: (tr) => formatShares(tr.shares, locale),
+        cell: ({ trade }) => trade && formatShares(trade.shares, locale),
       },
       {
         id: 'entryValue',
@@ -115,7 +203,7 @@ export function TradesTable({
         align: 'right',
         sortKey: 'entryValue',
         cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
-        cell: (tr) => formatCurrency(tr.entryValue, tr.currency || currency, locale),
+        cell: ({ trade, group }) => formatCurrency((trade ?? group).entryValue, trade?.currency || currency, locale),
       },
       {
         id: 'exitValue',
@@ -123,7 +211,7 @@ export function TradesTable({
         align: 'right',
         sortKey: 'exitValue',
         cellClassName: 'tabular-nums text-fg whitespace-nowrap',
-        cell: (tr) => formatCurrency(tr.exitValue, tr.currency || currency, locale),
+        cell: ({ trade, group }) => formatCurrency((trade ?? group).exitValue, trade?.currency || currency, locale),
       },
       {
         id: 'profitLoss',
@@ -131,23 +219,7 @@ export function TradesTable({
         align: 'right',
         sortKey: 'profitLoss',
         cellClassName: 'whitespace-nowrap',
-        cell: (tr) => {
-          const tone = pnlTone(tr.profitLoss);
-          return (
-            <div className="flex flex-col items-end gap-0.5">
-              <span
-                className={`text-xs font-medium tabular-nums ${
-                  tone === 'positive' ? 'text-positive' : tone === 'negative' ? 'text-negative' : 'text-fg-muted'
-                }`}
-              >
-                {formatCurrency(tr.profitLoss, tr.currency || currency, locale, { signed: true })}
-              </span>
-              <Badge variant={tone} className="tabular-nums text-[11px]">
-                {formatPercent(tr.returnPct, locale, { signed: true, isRatio: true })}
-              </Badge>
-            </div>
-          );
-        },
+        cell: ({ trade, group }) => <ProfitLoss of={trade ?? group} currency={trade?.currency || currency} />,
       },
       {
         id: 'irr',
@@ -155,23 +227,23 @@ export function TradesTable({
         align: 'right',
         sortKey: 'irr',
         cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
-        cell: (tr) => {
-          const isExtreme =
-            tr.irr !== null && tr.irr !== undefined && Number.isFinite(tr.irr) && Math.abs(tr.irr) >= 100;
-          const exactTitle = isExtreme ? formatPercent(tr.irr, locale, { signed: true, isRatio: true }) : undefined;
-          return <span title={exactTitle}>{formatIrr(tr.irr, locale)}</span>;
-        },
+        cell: ({ trade, group }) => <Irr value={(trade ?? group).irr} />,
       },
     ],
-    [showSecurity, t, locale, currency],
+    [showSecurity, t, locale, currency, expanded],
   );
 
-  const renderMobileRow = (tr: TradeItem) => {
+  const renderMobileRow = (row: Row) => {
+    if (!row.trade) {
+      return {
+        main: <GroupName group={row.group} open={expanded.includes(row.group.id)} />,
+        aside: <ProfitLoss of={row.group} currency={currency} /> };
+    }
+    const tr = row.trade;
     const isOpen = tr.status === 'OPEN';
-    const tone = pnlTone(tr.profitLoss);
     return {
       main: (
-        <>
+        <div className={cn(row.group && 'pl-6')}>
           <div className="flex items-center gap-1.5">
             <Badge variant={isOpen ? 'accent' : 'default'} className="text-[10px] px-1.5 py-0">
               {isOpen ? t('trades.statusOpen') : t('trades.statusClosed')}
@@ -188,40 +260,38 @@ export function TradesTable({
             {formatCurrency(tr.entryValue, tr.currency || currency, locale)} →{' '}
             {formatCurrency(tr.exitValue, tr.currency || currency, locale)}
           </div>
-        </>
+          {row.weight !== 1 && <TradePlace trade={tr} weight={row.weight} />}
+        </div>
       ),
-      aside: (
-        <>
-          <div
-            className={`text-sm font-semibold tabular-nums ${
-              tone === 'positive' ? 'text-positive' : tone === 'negative' ? 'text-negative' : 'text-fg'
-            }`}
-          >
-            {formatCurrency(tr.profitLoss, tr.currency || currency, locale, { signed: true })}
-          </div>
-          <Badge variant={tone} className="tabular-nums text-[10px] px-1.5 py-0 mt-0.5">
-            {formatPercent(tr.returnPct, locale, { signed: true, isRatio: true })}
-          </Badge>
-        </>
-      ),
+      aside: <ProfitLoss of={tr} currency={tr.currency || currency} />,
     };
   };
 
   return (
     <>
       <PagedList
-        rows={trades}
+        rows={rows}
         columns={columns}
-        getRowKey={(tr) => tr.id}
+        getRowKey={(row) => (row.trade ? `${row.group?.id ?? ''}:${row.trade.id}` : row.group.id)}
         renderMobileRow={renderMobileRow}
         sort={sort}
         rowType="event"
-        onRowClick={sheet.open}
-        getRowAriaLabel={(tr) => `${tr.securityName} ${formatDate(tr.entryDate, locale)}`}
+        onRowClick={(row) => row.trade && sheet.open(row.trade)}
+        groups={{
+          isOpen: (row) => (row.trade ? undefined : expanded.includes(row.group.id)),
+          onToggle: ({ group }) => group && toggle(group.id),
+        }}
+        getRowAriaLabel={({ trade, group }) =>
+          trade
+            ? `${trade.securityName} ${formatDate(trade.entryDate, locale)}`
+            : group.id === UNASSIGNED_ID
+              ? t('taxonomies.unassigned')
+              : group.name
+        }
         emptyTitle={emptyTitle}
         compact
         borderedTop={borderedTop}
-        />
+      />
       <RowSheet sheet={sheet}>
         {(trade, open, close) => (
           <TradeSheet trade={trade} open={open} currency={currency} showSecurity={showSecurity} onClose={close} />

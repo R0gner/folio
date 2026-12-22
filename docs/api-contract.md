@@ -325,6 +325,7 @@ Aggregates top-level KPIs and an allocation summary for the Overview dashboard.
     "irr": 0.0812,
     "maxDrawdown": -0.2415,
     "volatility": 0.1432,
+    "turnoverRate": 0.0815,
     "dayChange": 412.30,
     "dayChangePct": 0.0032,
     "dayChangeDate": "2026-12-09"
@@ -351,6 +352,8 @@ Aggregates top-level KPIs and an allocation summary for the Overview dashboard.
   }
 }
 ```
+`turnoverRate` is PP's turnover rate: the smaller one of the period's purchases and sales, divided by the average total value; `null` when that average is not above 0.
+
 `dayChange` / `dayChangePct` are the change of the day `dayChangeDate` against the day before, without deposits, removals and deliveries. `dayChangeDate` is the newest day not after `to` (and not after today) on which a security held at that day's close has a price (closing price or stored latest quote): at weekends, on exchange holidays and before today's quotes arrive it is the last trading day, with a security quoted every day it is that day. It does not depend on `from`. When nothing is held at `to`, or no held security has a price, `dayChangeDate` and `dayChangePct` are `null` and `dayChange` is `0`.
 
 *Note:* If the file has no taxonomies, `allocation` falls back to grouping top holdings + `"Cash"` with `taxonomyId: null` and `taxonomyName: "Holdings"`.
@@ -1041,11 +1044,17 @@ Query params:
 - `filter`: `"all"` (default) | portfolio UUID | account UUID (respects `ClientFilter`)
 - `currency`: 3-letter ISO-4217 reporting currency (optional; default file's `baseCurrency`)
 - `status`: `"all"` (default) | `"open"` | `"closed"` (invalid returns `400 bad-request`)
+- `result`: `"all"` (default) | `"profit"` | `"loss"` (open trades too; a break-even trade is neither)
+- `search`: text in the name or ticker of the security or the name of the depot, case-insensitive
 - `security`: optional security UUID to filter trades for a single instrument
+- `lots`: `"combined"` (default) | `"separate"`: every purchase is a trade of its own (PP's "Show each acquisition as a separate trade")
+- `groupBy`: `"security"` or the id of a taxonomy (unknown: `404 taxonomy-not-found`): also returns `groups`
 - `sortBy`: `"entryDate"` (default) | `"exitDate"` | `"security"` | `"shares"` | `"entryValue"` | `"exitValue"` | `"profitLoss"` | `"returnPct"` | `"irr"` | `"holdingPeriodDays"` (invalid returns `400 bad-request`)
 - `sortDir`: `"desc"` (default) | `"asc"` (invalid returns `400 bad-request`)
 
-Computes matched FIFO trades directly via Portfolio Performance's native `TradeCollector`. `summary` reflects the filtered trades (after `filter`, `status`, and `security`). `winningTrades` / `losingTrades` count closed trades with a gain / loss (open and break-even trades have no result); `winRate` = wins / (wins + losses), `null` without any. Per-security collector exceptions are reported in `warnings` rather than failing the whole request: `{securityUuid, securityName, reason}` with PP's reason (`NO_HOLDINGS_FOR_SELL`, `MISSING_HOLDINGS_FOR_SELL`, `NO_HOLDINGS_FOR_TRANSFER`, `MISSING_HOLDINGS_FOR_TRANSFER`: a sale or transfer out of more shares than held). PP then has no trades for that security, so it is missing from `trades` and `summary`; the web UI shows these warnings above the list. A trade's `id` is built from the security, depot, dates and the UUIDs of the trade's first booking (and, for closed trades, its last booking), so it stays the same across reloads of an unchanged file.
+Computes matched FIFO trades directly via Portfolio Performance's native `TradeCollector`. `summary` reflects the filtered trades (after all parameters above); `unfilteredTrades` counts them before `status`, `result` and `search`. `winningTrades` / `losingTrades` count closed trades with a gain / loss (open and break-even trades have no result); `winRate` = wins / (wins + losses), `null` without any. Per-security collector exceptions are reported in `warnings` rather than failing the whole request: `{securityUuid, securityName, reason}` with PP's reason (`NO_HOLDINGS_FOR_SELL`, `MISSING_HOLDINGS_FOR_SELL`, `NO_HOLDINGS_FOR_TRANSFER`, `MISSING_HOLDINGS_FOR_TRANSFER`: a sale or transfer out of more shares than held). PP then has no trades for that security, so it is missing from `trades` and `summary`; the web UI shows these warnings above the list. A trade's `id` is built from the security, depot, dates and a number among the trades that share them, so it stays the same across reloads of an unchanged file.
+
+`groups` is `null` without `groupBy`. The groups and their sums are those of PP's trades view (`TradesGroupedByTaxonomy`): a category holds the trades of the securities assigned to it directly, a security with several categories counts in each with its share (`weight`), and the rest is in `$unassigned$`. `returnPct` = profit or loss / entry value, `irr` runs over the cash flows of all trades of the group. `path` names the categories above it. Groups follow `sortBy` by their own sums (by `entryDate`, `exitDate` and `shares`: in the order of their first trade), `$unassigned$` always comes last.
 
 ```json
 {
@@ -1064,9 +1073,10 @@ Computes matched FIFO trades directly via Portfolio Performance's native `TradeC
     "averageReturnPct": 0.084215,
     "averageHoldingPeriodDays": 412.5
   },
+  "unfilteredTrades": 14,
   "trades": [
     {
-      "id": "c770a389-0a84-442c-ad85-2a58c3066924:8c5d0b4f-...:2019-01-15:open:5e0c2d1a-...",
+      "id": "c770a389-0a84-442c-ad85-2a58c3066924:8c5d0b4f-...:2019-01-15:open:1",
       "securityUuid": "c770a389-0a84-442c-ad85-2a58c3066924",
       "securityName": "iShares Core MSCI Europe UCITS ETF EUR (Dist)",
       "ticker": "IQQY.DE",
@@ -1082,6 +1092,14 @@ Computes matched FIFO trades directly via Portfolio Performance's native `TradeC
       "returnPct": 0.25,
       "irr": 0.0682,
       "currency": "EUR"
+    }
+  ],
+  "groups": [
+    {
+      "id": "6d5c0b1e-...", "name": "Europe", "path": ["Equity", "Developed Markets"],
+      "entryValue": 600.00, "exitValue": 750.00, "profitLoss": 150.00, "returnPct": 0.25, "irr": 0.0682,
+      "averageHoldingPeriodDays": 1240,
+      "trades": [{ "tradeId": "c770a389-0a84-442c-ad85-2a58c3066924:8c5d0b4f-...:2019-01-15:open:1", "weight": 0.6 }]
     }
   ],
   "warnings": []

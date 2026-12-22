@@ -12,7 +12,7 @@
  * must differ, else the check is blind.
  */
 import { chromium } from 'playwright-core';
-import { api, change, createDashboard, detailIds, executablePath, launch, openShareImage, routes, settler } from './e2e-shared.mjs';
+import { api, change, createDashboard, detailIds, executablePath, GROUPED_TRADES, groupTrades, launch, openShareImage, routes, settler } from './e2e-shared.mjs';
 
 const args = process.argv.slice(2);
 const at = args.indexOf('--scenario');
@@ -97,6 +97,7 @@ async function hideAmounts({ page, open, phone, settle }) {
 async function readRoute(win, route) {
   const { page, phone, settle } = win;
   await win.open(route);
+  if (route === GROUPED_TRADES) await groupTrades(page, settle, BUSY);
   const texts = new Set();
   const more = async () => (await page.evaluate(collectTexts)).forEach((s) => texts.add(s));
   let popups = 0;
@@ -132,7 +133,7 @@ async function readRoute(win, route) {
   }
   await more();
   // Everything folded on the page: lines of the performance calculation, years of the calendar, "Show all".
-  const folded = route.startsWith('/data/') || route.startsWith('/settings') ? null : page.locator('#folio-main button[aria-expanded="false"]:not([aria-haspopup]):not([role="combobox"]):visible');
+  const folded = route.startsWith('/data/') || route.startsWith('/settings') ? null : page.locator('#folio-main :is(button, [role="button"])[aria-expanded="false"]:not([aria-haspopup]):not([role="combobox"]):visible');
   let unfolded = 0;
   for (; folded && unfolded < 40 && (await folded.count()) > 0; unfolded += 1) {
     await folded.first().click({ timeout: 3000 });
@@ -155,7 +156,7 @@ async function readRoute(win, route) {
     await shared();
   }
   if (names.length > 0) await win.open(route);
-  const row = phone ? page.locator('#folio-main li [role="button"]').first() : page.locator('#folio-main tbody tr').first();
+  const row = page.locator(phone ? '#folio-main li [role="button"]:not([aria-expanded])' : '#folio-main tbody tr:not([aria-expanded])').first();
   // The bookings behind a line of the performance calculation, unfolded above.
   const bookings = page.locator('#folio-main li li button').filter({ hasText: /^(Deposits|Removals)/ }).first();
   if (route === '/performance' && (await bookings.count())) {

@@ -134,6 +134,8 @@ public final class CoreModels {
         Double irr,
         Double maxDrawdown,
         Double volatility,
+        /** The smaller one of purchases and sales, divided by the average total value; null without a value. */
+        Double turnoverRate,
         double dayChange,
         Double dayChangePct,
         /** The day dayChange belongs to: the last one with a price of a held security; null without one. */
@@ -1031,9 +1033,37 @@ public final class CoreModels {
         String currency,
         @Doc(allowed = {"all", "open", "closed"}) String status,
         TradesSummary summary,
+        /** Trades before {@code status}, {@code result} and {@code search}. */
+        int unfilteredTrades,
         List<TradeItem> trades,
+        /** The trades by {@code groupBy}, in the order of {@code sortBy}; null without it. */
+        @Nullable List<TradeGroup> groups,
         /** Securities PP's TradeCollector could not turn into trades; they are missing from the list. */
         List<TradeWarning> warnings
+    ) {}
+
+    /** PP's TradeCategory: the sums of its trades, each counted with its weight. */
+    public record TradeGroup(
+        /** UUID of the security or id of the category ({@code $unassigned$} for the rest). */
+        String id,
+        String name,
+        /** Categories above this one, outermost first. */
+        List<String> path,
+        double entryValue,
+        double exitValue,
+        double profitLoss,
+        /** Profit or loss divided by the entry value. */
+        Double returnPct,
+        /** Over the cash flows of all trades together. */
+        Double irr,
+        long averageHoldingPeriodDays,
+        List<TradeGroupMember> trades
+    ) {}
+
+    public record TradeGroupMember(
+        String tradeId,
+        /** Share of the trade that belongs to the group, 1 = all of it. */
+        double weight
     ) {}
 
     public record TradeWarning(

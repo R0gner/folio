@@ -67,6 +67,7 @@ const METRICS = {
     subValue: kpis.maxDrawdown === null ? undefined : `DD ${formatPercent(kpis.maxDrawdown, locale, { isRatio: true })}`,
     trend: trendOf(kpis.irr),
   }),
+  turnoverRate: ({ report: { kpis }, locale }) => ({ value: formatPercent(kpis.turnoverRate, locale, { isRatio: true }) }),
   cashValue: (c) => ({
     ...amount('cashValue')(c),
     subValue: `${c.t('overview.dividendsShort')} ${formatCurrency(c.report.kpis.dividends, c.report.currency, c.locale)}`,

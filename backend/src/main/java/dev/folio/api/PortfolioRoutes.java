@@ -34,6 +34,7 @@ import dev.folio.core.ops.AttributeOps.AttributesReport;
 import dev.folio.core.ops.PlanOps.PlansReport;
 import dev.folio.core.ops.ReportingPeriodOps.ReportingPeriodsReport;
 import dev.folio.core.ops.WatchlistOps.WatchlistsReport;
+import dev.folio.core.report.TradeQuery;
 import dev.folio.service.QuoteUpdateService.QuoteRefreshResult;
 import io.javalin.http.Context;
 import io.javalin.http.HandlerType;
@@ -247,10 +248,17 @@ public class PortfolioRoutes {
             String status = QueryParams.lowerEnum("status", ctx.queryParam("status"), "all", QueryParams.TRADE_STATUS);
             String sortBy = QueryParams.exactEnum("sortBy", ctx.queryParam("sortBy"), "entryDate", QueryParams.TRADE_SORT_BY);
             String sortDir = QueryParams.lowerEnum("sortDir", ctx.queryParam("sortDir"), "desc", QueryParams.SORT_DIR);
-            return reports(ctx).getTrades(ctx.pathParam("id"), ctx.queryParam("filter"), currency(ctx), status,
-                ctx.queryParam("security"), sortBy, sortDir);
+            String result = QueryParams.lowerEnum("result", ctx.queryParam("result"), "all", QueryParams.TRADE_RESULT);
+            String lots = QueryParams.lowerEnum("lots", ctx.queryParam("lots"), "combined", QueryParams.TRADE_LOTS);
+            return reports(ctx).getTrades(ctx.pathParam("id"), ctx.queryParam("filter"), currency(ctx),
+                new TradeQuery(status, result, ctx.queryParam("search"), ctx.queryParam("security"), lots,
+                    ctx.queryParam("groupBy"), sortBy, sortDir));
         }).query(FILTER, CURRENCY, PRICES,
             ApiParam.oneOf("status", "Trade status", QueryParams.TRADE_STATUS, "all"),
+            ApiParam.oneOf("result", "Only trades with a profit or a loss", QueryParams.TRADE_RESULT, "all"),
+            ApiParam.string("search", "Text search over security, ticker and depot"),
+            ApiParam.oneOf("lots", "separate: every purchase is a trade of its own", QueryParams.TRADE_LOTS, "combined"),
+            ApiParam.string("groupBy", QueryParams.TRADE_GROUP_DOC),
             ApiParam.string("security", "Only trades of this security UUID"),
             ApiParam.oneOf("sortBy", "Sort field", QueryParams.TRADE_SORT_BY, "entryDate"),
             ApiParam.oneOf("sortDir", "Sort direction", QueryParams.SORT_DIR, "desc"));

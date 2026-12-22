@@ -16,6 +16,7 @@ import dev.folio.core.report.RebalancingReports;
 import dev.folio.core.report.RiskReports;
 import dev.folio.core.report.SecurityPerformanceReports;
 import dev.folio.core.report.TaxonomyReports;
+import dev.folio.core.report.TradeQuery;
 import dev.folio.core.report.TradeReports;
 import dev.folio.core.report.TransactionReports;
 import java.io.IOException;
@@ -200,8 +201,8 @@ public class PortfolioClientAdapter {
     }
 
     public TradesReport computeTrades(String fileId, Client client, String filter, String currency,
-                                      String status, String securityUuid, String sortBy, String sortDir) {
-        return TradeReports.trades(fileId, client, filter, currency, status, securityUuid, sortBy, sortDir);
+                                      TradeQuery query) {
+        return TradeReports.trades(fileId, client, filter, currency, query);
     }
 
     public CsvExport.Result exportTransactionsCsv(String fileId, Client client, String filter,

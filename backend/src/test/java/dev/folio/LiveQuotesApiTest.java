@@ -167,7 +167,7 @@ class LiveQuotesApiTest {
                     "performance/calculation?" + period, "performance/monthly?" + period, "performance/contributors?" + day,
                     "performance/securities?" + period, "performance/risk?" + period,
                     "instruments/" + up.getUUID() + "?" + period, "accounts?", "taxonomies?",
-                    "taxonomies/" + taxonomy + "/history?" + period, "watchlists?", "trades?")) {
+                    "taxonomies/" + taxonomy + "/history?" + period, "watchlists?", "trades?", "trades?groupBy=security&")) {
                 JsonNode expected = app.get("/api/v1/files/stored/" + report);
                 JsonNode actual = app.get(API + "/" + report + "&prices=live");
                 ((ObjectNode) expected).remove("fileId");

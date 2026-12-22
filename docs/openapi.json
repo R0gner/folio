@@ -4674,6 +4674,49 @@
             }
           },
           {
+            "name" : "result",
+            "in" : "query",
+            "description" : "Only trades with a profit or a loss",
+            "schema" : {
+              "type" : "string",
+              "enum" : [
+                "all",
+                "loss",
+                "profit"
+              ],
+              "default" : "all"
+            }
+          },
+          {
+            "name" : "search",
+            "in" : "query",
+            "description" : "Text search over security, ticker and depot",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "lots",
+            "in" : "query",
+            "description" : "separate: every purchase is a trade of its own",
+            "schema" : {
+              "type" : "string",
+              "enum" : [
+                "combined",
+                "separate"
+              ],
+              "default" : "combined"
+            }
+          },
+          {
+            "name" : "groupBy",
+            "in" : "query",
+            "description" : "Also return the trades in groups with their sums: security, or the id of a taxonomy",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
             "name" : "security",
             "in" : "query",
             "description" : "Only trades of this security UUID",
@@ -10840,6 +10883,12 @@
               "null"
             ]
           },
+          "turnoverRate" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
           "dayChange" : {
             "type" : "number"
           },
@@ -10874,6 +10923,7 @@
           "irr",
           "maxDrawdown",
           "volatility",
+          "turnoverRate",
           "dayChange",
           "dayChangePct",
           "dayChangeDate"
@@ -13984,6 +14034,81 @@
           "categories"
         ]
       },
+      "TradeGroup" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "path" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "entryValue" : {
+            "type" : "number"
+          },
+          "exitValue" : {
+            "type" : "number"
+          },
+          "profitLoss" : {
+            "type" : "number"
+          },
+          "returnPct" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "irr" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "averageHoldingPeriodDays" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "trades" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TradeGroupMember"
+            }
+          }
+        },
+        "required" : [
+          "id",
+          "name",
+          "path",
+          "entryValue",
+          "exitValue",
+          "profitLoss",
+          "returnPct",
+          "irr",
+          "averageHoldingPeriodDays",
+          "trades"
+        ]
+      },
+      "TradeGroupMember" : {
+        "type" : "object",
+        "properties" : {
+          "tradeId" : {
+            "type" : "string"
+          },
+          "weight" : {
+            "type" : "number"
+          }
+        },
+        "required" : [
+          "tradeId",
+          "weight"
+        ]
+      },
       "TradeItem" : {
         "type" : "object",
         "properties" : {
@@ -14125,10 +14250,23 @@
           "summary" : {
             "$ref" : "#/components/schemas/TradesSummary"
           },
+          "unfilteredTrades" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "trades" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/TradeItem"
+            }
+          },
+          "groups" : {
+            "type" : [
+              "array",
+              "null"
+            ],
+            "items" : {
+              "$ref" : "#/components/schemas/TradeGroup"
             }
           },
           "warnings" : {
@@ -14144,7 +14282,9 @@
           "currency",
           "status",
           "summary",
+          "unfilteredTrades",
           "trades",
+          "groups",
           "warnings"
         ]
       },

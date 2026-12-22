@@ -133,6 +133,7 @@ export type {
   TaxonomyHistoryReport as TaxonomyHistoryResponse,
   TaxonomyPositionItem,
   TaxonomyTree as TaxonomyDetail,
+  TradeGroup,
   TradeItem,
   TradeWarning,
   TradesReport as TradesResponse,
@@ -152,6 +153,10 @@ export type ReportingPeriodType = PeriodState['type'];
 
 /** `status` query parameter of `GET /trades`. */
 export type TradeStatusFilter = 'all' | 'open' | 'closed';
+/** `result` query parameter of `GET /trades`. */
+export type TradeResultFilter = 'all' | 'profit' | 'loss';
+/** `lots` query parameter of `GET /trades`: `separate` makes every purchase a trade of its own. */
+export type TradeLots = 'combined' | 'separate';
 /** `sortBy` query parameter of `GET /trades`. */
 export type TradeSortField =
   | 'entryDate'

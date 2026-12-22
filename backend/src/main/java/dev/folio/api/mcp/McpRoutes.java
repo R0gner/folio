@@ -15,6 +15,7 @@ import dev.folio.core.model.WriteModels.*;
 import dev.folio.core.ops.InstrumentOps;
 import dev.folio.core.ops.JsonSchemas;
 import dev.folio.core.ops.Operation;
+import dev.folio.core.report.TradeQuery;
 import dev.folio.service.AccountingRulesService;
 import dev.folio.service.CalculationService;
 import dev.folio.service.FolioConfig;
@@ -217,11 +218,15 @@ public class McpRoutes {
                     optInt(args, "limit", 100, 1, QueryParams.MAX_LIMIT), optInt(args, "offset", 0, 0, Integer.MAX_VALUE));
             }
             case "folio_list_trades" -> reports(args).getTrades(
-                reqStr(args, "fileId"), optStr(args, "filter"), optCurrency(args),
-                QueryParams.lowerEnum("status", argText(args, "status"), "all", QueryParams.TRADE_STATUS),
-                optStr(args, "security"),
-                QueryParams.exactEnum("sortBy", argText(args, "sortBy"), "entryDate", QueryParams.TRADE_SORT_BY),
-                QueryParams.lowerEnum("sortDir", argText(args, "sortDir"), "desc", QueryParams.SORT_DIR));
+                reqStr(args, "fileId"), optStr(args, "filter"), optCurrency(args), new TradeQuery(
+                    QueryParams.lowerEnum("status", argText(args, "status"), "all", QueryParams.TRADE_STATUS),
+                    QueryParams.lowerEnum("result", argText(args, "result"), "all", QueryParams.TRADE_RESULT),
+                    optStr(args, "search"),
+                    optStr(args, "security"),
+                    QueryParams.lowerEnum("lots", argText(args, "lots"), "combined", QueryParams.TRADE_LOTS),
+                    optStr(args, "groupBy"),
+                    QueryParams.exactEnum("sortBy", argText(args, "sortBy"), "entryDate", QueryParams.TRADE_SORT_BY),
+                    QueryParams.lowerEnum("sortDir", argText(args, "sortDir"), "desc", QueryParams.SORT_DIR)));
             case "folio_list_instruments" -> calculations.getInstruments(
                 reqStr(args, "fileId"), optBool(args, "includeRetired", true));
             case "folio_list_taxonomies" -> reports(args).getTaxonomies(
@@ -523,6 +528,10 @@ public class McpRoutes {
                 "filter", strProp(FILTER_DOC),
                 "currency", strProp("ISO reporting currency"),
                 "status", enumProp("Trade status (default all)", QueryParams.TRADE_STATUS),
+                "result", enumProp("Only trades with a profit or a loss (default all)", QueryParams.TRADE_RESULT),
+                "search", strProp("Text search over security, ticker and depot"),
+                "lots", enumProp("separate: every purchase is a trade of its own (default combined)", QueryParams.TRADE_LOTS),
+                "groupBy", strProp(QueryParams.TRADE_GROUP_DOC),
                 "security", strProp("Security UUID"),
                 "sortBy", enumProp("Sort field (default entryDate)", QueryParams.TRADE_SORT_BY),
                 "sortDir", enumProp("Sort direction (default desc)", QueryParams.SORT_DIR)), List.of("fileId"))));

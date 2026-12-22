@@ -1,22 +1,40 @@
-import { useMemo } from 'react';
 import { Clock, Layers, Target, TrendingUp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { TRADE_SORT_FIELDS, type TradeSortField, type TradeStatusFilter, type TradeWarning } from '@/api/types';
+import { IS_DEMO_MODE } from '@/api/client';
+import {
+  TRADE_SORT_FIELDS,
+  type TradeLots,
+  type TradeResultFilter,
+  type TradeSortField,
+  type TradeStatusFilter,
+  type TradeWarning,
+} from '@/api/types';
+import { GroupByPicker } from '@/components/domain/GroupByPicker';
 import { KpiCard } from '@/components/domain/KpiCard';
 import { TradesTable } from '@/components/domain/TradesTable';
-import { tradeSortOptions, tradeStatusFilter } from '@/components/domain/tradeSort';
+import { tradeResultFilter, tradeSortOptions, tradeStatusFilter } from '@/components/domain/tradeSort';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Notice } from '@/components/ui/Notice';
 import { ListSkeleton, QueryState } from '@/components/ui/QueryState';
 import { FilterGroup, ListHeader } from '@/components/ui/ListHeader';
+import { useCategoryOptions } from '@/hooks/useCategoryOptions';
+import { useDebounced } from '@/hooks/useDebounced';
 import { isOneOf, isString, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { useTradesQuery } from '@/hooks/useQueries';
+import { useOverviewQuery, useTradesQuery } from '@/hooks/useQueries';
 import { useSortState } from '@/hooks/useSort';
+import { timeframeStart, todayIsoDate } from '@/lib/dates';
 import { formatCurrency, formatDurationDays, formatPercent } from '@/lib/format';
 
+const RESULT_FILTERS: readonly TradeResultFilter[] = ['all', 'profit', 'loss'];
+const LOTS: readonly TradeLots[] = ['combined', 'separate'];
+/** PP defines the turnover rate for a period; the trades list has none, a year is what the rate is usually quoted for. */
+const lastYear = () => ({ from: timeframeStart('1Y') ?? todayIsoDate(), to: todayIsoDate() });
 const STATUS_FILTERS: readonly TradeStatusFilter[] = ['all', 'open', 'closed'];
+
+const BY_SECURITY = 'security';
+const SEARCH_DELAY_MS = 250;
 
 function trend(value: number | null | undefined, threshold = 0): 'positive' | 'negative' | 'neutral' {
   if (value === null || value === undefined) return 'neutral';
@@ -54,25 +72,49 @@ export function TradesPage() {
     persistKey: 'folio.trades.sort',
   });
 
-  const tradesQuery = useTradesQuery({ status, sortBy: sort.sortBy, sortDir: sort.sortDir });
+  const [result, setResult] = usePersistentState<TradeResultFilter>('folio.trades.result', 'all', {
+    isValid: isOneOf(RESULT_FILTERS),
+  });
+  const [storedLots, setLots] = usePersistentState<TradeLots>('folio.trades.lots', 'combined', { isValid: isOneOf(LOTS) });
+  const [storedGroupBy, setGroupBy] = usePersistentState<string | null>('folio.trades.groupBy', null, {
+    storage: 'local',
+    isValid: (v) => v === null || isString(v),
+  });
+  const { tree, isPending: taxonomiesPending } = useCategoryOptions();
+  const groupings = [{ id: BY_SECURITY, name: t('trades.security') }, ...tree.map((tax) => ({ id: tax.key, name: tax.name }))];
+  // A classification can be gone, or belong to another file. The demo's fixed answers have no groups and lots.
+  const groupBy = !IS_DEMO_MODE && groupings.some((g) => g.id === storedGroupBy) ? storedGroupBy : null;
+  const lots = IS_DEMO_MODE ? 'combined' : storedLots;
+  const settledSearch = useDebounced(search.trim(), SEARCH_DELAY_MS);
+
+  const tradesQuery = useTradesQuery(
+    {
+      status,
+      result,
+      search: settledSearch || undefined,
+      lots,
+      groupBy: groupBy ?? undefined,
+      sortBy: sort.sortBy,
+      sortDir: sort.sortDir,
+    },
+    // Whether the stored classification still exists shows once the classifications are there.
+    storedGroupBy === null || storedGroupBy === BY_SECURITY || !taxonomiesPending,
+  );
   const data = tradesQuery.data;
   const activeCurrency = data?.currency ?? currency;
-
-  const filteredTrades = useMemo(() => {
-    const list = data?.trades ?? [];
-    const q = search.trim().toLowerCase();
-    if (!q) return list;
-    return list.filter((tr) =>
-      [tr.securityName, tr.ticker, tr.portfolioName].some((field) => field?.toLowerCase().includes(q)),
-    );
-  }, [data?.trades, search]);
+  const turnoverRate = useOverviewQuery(lastYear()).data?.kpis.turnoverRate;
 
   const isInitialLoading = !data && tradesQuery.isPending;
   const summary = data?.summary;
 
   return (
     <Page>
-      <PageHeader title={t('trades.title')} />
+      <PageHeader
+        title={t('trades.title')}
+        actions={
+          !IS_DEMO_MODE && <GroupByPicker value={groupBy} onChange={setGroupBy} options={groupings} />
+        }
+      />
 
       <section
         aria-label={t('trades.title')}
@@ -116,6 +158,11 @@ export function TradesPage() {
         <KpiCard
           label={t('trades.avgDuration')}
           value={formatDurationDays(summary?.averageHoldingPeriodDays, locale)}
+          subValue={
+            turnoverRate === null || turnoverRate === undefined
+              ? undefined
+              : t('trades.turnover', { rate: formatPercent(turnoverRate, locale, { isRatio: true, fractionDigits: 1 }) })
+          }
           icon={<Clock className="h-4 w-4" />}
           loading={isInitialLoading}
         />
@@ -127,26 +174,47 @@ export function TradesPage() {
         <ListHeader
           summary={
             data &&
-            (filteredTrades.length === data.trades.length
+            (data.trades.length === data.unfilteredTrades
               ? t('trades.count', { count: data.trades.length })
-              : t('list.ofTotal', { shown: filteredTrades.length, total: data.trades.length }))
+              : t('list.ofTotal', { shown: data.trades.length, total: data.unfilteredTrades }))
           }
           search={{ value: search, onChange: setSearch, placeholder: t('trades.searchPlaceholder') }}
           sort={{ state: sort, options: tradeSortOptions(t) }}
           filter={{
-            activeCount: status === 'all' ? 0 : 1,
-            onReset: () => setStatus('all'),
-            children: <FilterGroup label={t('trades.status')} multiple {...tradeStatusFilter(t, status, setStatus)} />,
+            activeCount: [status !== 'all', result !== 'all', lots !== 'combined'].filter(Boolean).length,
+            onReset: () => {
+              setStatus('all');
+              setResult('all');
+              setLots('combined');
+            },
+            children: (
+              <>
+                <FilterGroup label={t('trades.status')} multiple {...tradeStatusFilter(t, status, setStatus)} />
+                <FilterGroup label={t('trades.result')} multiple {...tradeResultFilter(t, result, setResult)} />
+                {!IS_DEMO_MODE && (
+                  <FilterGroup
+                    label={t('trades.lots')}
+                    value={lots}
+                    onChange={setLots}
+                    chips={[
+                      { value: 'combined', label: t('trades.lotsCombined') },
+                      { value: 'separate', label: t('trades.lotsSeparate') },
+                    ]}
+                  />
+                )}
+              </>
+            ),
           }}
         />
         <QueryState query={tradesQuery} loading={<ListSkeleton className="p-3.5 md:p-0" />}>
-          {() => (
+          {(shown) => (
             <TradesTable
-              trades={filteredTrades}
+              trades={shown.trades}
+              groups={shown.groups}
               currency={activeCurrency}
               sort={sort}
               borderedTop={false}
-              emptyTitle={t(search.trim() || status !== 'all' || filter !== 'all' ? 'trades.empty' : 'trades.none')}
+              emptyTitle={t(settledSearch || status !== 'all' || result !== 'all' || filter !== 'all' ? 'trades.empty' : 'trades.none')}
             />
           )}
         </QueryState>

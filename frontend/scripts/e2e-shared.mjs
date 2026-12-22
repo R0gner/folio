@@ -16,11 +16,15 @@ export function navRoutes() {
   return { nav, editing: [...src.matchAll(/\{ to: '([^']+)'[^}\n]*editing: true/g)].map((m) => m[1]) };
 }
 
+/** The trades page once more; the query only tells the scripts to call `groupTrades` on it. */
+export const GROUPED_TRADES = '/trades?grouped';
+
 /** Nav routes straight from lib/routes.ts (the single source), plus detail views, tabs and the gallery. */
 export function routes(ids) {
   const { nav } = navRoutes();
   return [
     ...nav,
+    GROUPED_TRADES,
     '/dividends?tab=fees',
     '/dividends?tab=taxes',
     '/taxonomies?tab=rebalancing',
@@ -55,6 +59,19 @@ export function routes(ids) {
     ...(ids.taxonomy && ids.category ? [`/data/taxonomies/${ids.taxonomy}?category=${ids.category}`] : []),
     '/dev/components',
   ];
+}
+
+/** Puts the trades list into groups by security, as a user does, and opens the first one. */
+export async function groupTrades(page, settle, busy) {
+  await page.locator('#folio-main').getByRole('button', { name: 'Group', exact: true }).click();
+  await page.getByRole('option', { name: 'Security' }).click();
+  await page.getByRole('dialog').waitFor({ state: 'detached', timeout: 3000 });
+  await settle(busy);
+  const groups = page.locator('#folio-main [role="button"][aria-expanded]');
+  if (!(await groups.count())) return; // a file without trades
+  if ((await groups.first().getAttribute('aria-expanded')) === 'false') await groups.first().click();
+  await page.locator('#folio-main [role="button"][aria-expanded="true"]').first().waitFor({ timeout: 3000 });
+  await page.mouse.move(1, 1); // no hover colours in the checks that follow
 }
 
 /** Starts a disposable Folio on generated scenarios; `extra` are further `control-folio launch` flags. */

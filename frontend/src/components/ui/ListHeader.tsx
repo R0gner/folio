@@ -285,8 +285,9 @@ export function FilterGroup<T extends string>({
   };
   return (
     <fieldset className="py-4 first:pt-1">
-      <legend className="mb-3 text-sm font-medium text-fg-muted">{label}</legend>
-      <div className="flex flex-wrap gap-2">
+      {/* Floated: a legend in its normal place ignores the padding above it. */}
+      <legend className="float-left mb-3 w-full text-sm font-medium text-fg-muted">{label}</legend>
+      <div className="clear-both flex flex-wrap gap-2">
         {chips.map((chip) => {
           const active = isActive(chip.value);
           return (

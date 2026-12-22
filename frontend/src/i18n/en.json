@@ -386,7 +386,8 @@
       "longestRecovery": "Longest recovery",
       "semiVolatility": "Semivolatility",
       "sharpeRatio": "Sharpe ratio",
-      "highestValue": "Highest value"
+      "highestValue": "Highest value",
+      "turnoverRate": "Turnover rate"
     },
     "done": "Done",
     "tiles": "Tiles",
@@ -730,7 +731,14 @@
     "count_other": "{{count}} trades",
     "incomplete": "Trades incomplete",
     "sellWithoutHoldings": "sold more than held",
-    "transferWithoutHoldings": "transferred out more than held"
+    "transferWithoutHoldings": "transferred out more than held",
+    "resultProfit": "Profit",
+    "resultLoss": "Loss",
+    "result": "Result",
+    "lots": "Purchases",
+    "lotsCombined": "Combined",
+    "lotsSeparate": "Each on its own",
+    "turnover": "{{rate}} turned over in 12 months"
   },
   "plans": {
     "title": "Savings plans",

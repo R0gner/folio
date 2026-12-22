@@ -95,6 +95,12 @@ class ReadParamsParityTest {
                 "{\"fileId\":\"sample\",\"sortBy\":\"Shares\",\"sortDir\":\"ASC\",\"status\":\"CLOSED\"}");
             JsonNode restTrades = app.get("/api/v1/files/sample/trades?sortBy=Shares&sortDir=ASC&status=CLOSED");
             assertEquals(restTrades.get("trades"), trades.get("trades"));
+
+            assertEquals(app.get("/api/v1/files/sample/trades?result=PROFIT&lots=separate&search=e&groupBy=security"),
+                app.tool("folio_list_trades",
+                    "{\"fileId\":\"sample\",\"result\":\"PROFIT\",\"lots\":\"separate\",\"search\":\"e\",\"groupBy\":\"security\"}"));
+            app.json("GET", "/api/v1/files/sample/trades?result=even", null, 400);
+            app.json("GET", "/api/v1/files/sample/trades?groupBy=gone", null, 404);
         }
     }
 
@@ -104,8 +110,8 @@ class ReadParamsParityTest {
             JsonNode tools = app.mcp("tools/list", "{}").path("result").path("tools");
             assertProps(tools, "folio_list_transactions", "fileId", "filter", "from", "to", "currency", "type",
                 "securityUuid", "plan", "search", "sortBy", "sortDir", "limit", "offset");
-            assertProps(tools, "folio_list_trades", "fileId", "filter", "currency", "status", "security", "sortBy", "sortDir",
-                "prices");
+            assertProps(tools, "folio_list_trades", "fileId", "filter", "currency", "status", "result", "search", "security", "lots",
+                "groupBy", "sortBy", "sortDir", "prices");
             assertProps(tools, "folio_list_holdings", "fileId", "filter", "asOf", "currency", "includeClosed", "groupBy", "prices");
             assertProps(tools, "folio_get_ledger", "fileId", "uuid", "asOf", "currency", "limit", "offset");
             assertProps(tools, "folio_list_security_performance", "fileId", "filter", "from", "to", "currency", "prices", "costMethod");

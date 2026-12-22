@@ -12,6 +12,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.stream.LongStream;
 import name.abuchen.portfolio.math.Risk;
 import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.Classification;
@@ -39,6 +40,15 @@ final class OverviewReports {
     );
 
     private OverviewReports() {}
+
+    /** PP's dashboard widget "Turnover rate". PP answers 0 % where there is no value to compare with. */
+    private static Double turnoverRate(PerformanceIndex index) {
+        double averageValue = LongStream.of(index.getTotals()).average().orElse(0);
+        if (averageValue <= 0) return null;
+        long bought = LongStream.of(index.getBuys()).sum();
+        long sold = LongStream.of(index.getSells()).sum();
+        return PpNumberUtil.rate(Math.min(bought, sold) / averageValue);
+    }
 
     static OverviewReport overview(ReportScope scope, PerformanceIndex index) {
         Interval interval = index.getReportInterval();
@@ -107,6 +117,7 @@ final class OverviewReports {
             PpNumberUtil.rate(index.getPerformanceIRR()),
             drawdown != null ? PpNumberUtil.rate(-Math.abs(drawdown.getMaxDrawdown())) : null,
             volatility != null ? PpNumberUtil.rate(volatility.getStandardDeviation()) : null,
+            turnoverRate(index),
             round2(dayChange.amount()),
             dayChange.pct(),
             dayChange.date()

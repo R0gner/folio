@@ -1,13 +1,13 @@
 diff --git a/backend/src/main/java/dev/folio/core/report/TradeReports.java b/backend/src/main/java/dev/folio/core/report/TradeReports.java
-index 7b0d683..a6ff949 100644
+index e32b0e9c..33cd8b23 100644
 --- a/backend/src/main/java/dev/folio/core/report/TradeReports.java
 +++ b/backend/src/main/java/dev/folio/core/report/TradeReports.java
-@@ -60,7 +60,7 @@ public final class TradeReports {
-                 List<Trade> collected = collector.collect(security);
-                 for (Trade trade : collected) {
-                     boolean closed = trade.isClosed();
--                    if ("open".equals(normalizedStatus) && closed) {
-+                    if ("open".equals(normalizedStatus) && !closed) {
-                         continue;
-                     }
-                     if ("closed".equals(normalizedStatus) && !closed) {
+@@ -85,7 +85,7 @@ public final class TradeReports {
+                     String key = security.getUUID() + ":" + (portfolio != null ? portfolio.getUUID() : "none") + ":"
+                         + entryDate + ":" + (exitDate != null ? exitDate : "open");
+                     String id = key + ":" + numbers.merge(key, 1, Integer::sum);
+-                    if ("open".equals(status) && closed || "closed".equals(status) && !closed) continue;
++                    if ("open".equals(status) && !closed || "closed".equals(status) && !closed) continue;
+                     if ("profit".equals(result) && !trade.getProfitLoss().isPositive()) continue;
+                     if ("loss".equals(result) && !trade.isLoss()) continue;
+                     if (!search.isEmpty() && !matches(trade, search)) continue;

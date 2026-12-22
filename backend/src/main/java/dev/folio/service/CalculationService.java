@@ -3,6 +3,7 @@ package dev.folio.service;
 import com.github.benmanes.caffeine.cache.AsyncCache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import dev.folio.core.ClientFilters;
+import dev.folio.core.CoreErrors.CoreNotFoundException;
 import dev.folio.core.CoreErrors.CoreValidationException;
 import dev.folio.core.ErrorCode;
 import dev.folio.core.PortfolioClientAdapter;
@@ -14,6 +15,7 @@ import dev.folio.core.model.Nullable;
 import dev.folio.core.report.CsvExport;
 import dev.folio.core.report.LiveReports;
 import dev.folio.core.report.PeriodReports;
+import dev.folio.core.report.TradeQuery;
 import dev.folio.service.ServiceExceptions.InvalidQueryException;
 import dev.folio.service.ServiceExceptions.PortfolioNotFoundException;
 import java.time.Duration;
@@ -287,13 +289,15 @@ public class CalculationService {
                 sortBy, sortDir, limit, offset));
     }
 
-    public TradesReport getTrades(String fileId, String filter, String currency, String status,
-                                  String securityUuid, String sortBy, String sortDir) {
-        String extra = Objects.toString(status, "all") + "|" + Objects.toString(securityUuid, "")
-            + "|" + Objects.toString(sortBy, "entryDate") + "|" + Objects.toString(sortDir, "desc");
-        return computeCached(fileId, "trades", filter, null, null, currency, extra,
-            client -> adapter.computeTrades(
-                fileId, client, filter, currency, status, securityUuid, sortBy, sortDir));
+    public TradesReport getTrades(String fileId, String filter, String currency, TradeQuery query) {
+        return computeCached(fileId, "trades", filter, null, null, currency, query.toString(),
+            client -> {
+                try {
+                    return adapter.computeTrades(fileId, client, filter, currency, query);
+                } catch (CoreNotFoundException e) {
+                    throw new PortfolioNotFoundException(e.code(), e.params(), e.getMessage());
+                }
+            });
     }
 
     public CsvExport.Result exportTransactionsCsv(String fileId, String filter, LocalDate from, LocalDate to,

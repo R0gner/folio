@@ -54,8 +54,8 @@ Light mode uses a warm Notion-inspired palette (`:root`); Dark mode uses a Linea
 | `--folio-border` / `-strong` | `#e6e5e1` / `#d3d2cc` | `#222631` / `#313647` | Dividers, card borders, popovers, focus/hover frames |
 | `--folio-fg` / `-muted` / `-subtle` | `#1f1f1d` / `#686762` / `#71706a` | `#f3f4f6` / `#8b91a0` / `#7d8495` | Text hierarchy — all 3 levels hold WCAG AA ≥ 4.5:1 on `bg`, `surface`, and `surface-hover` |
 | `--folio-accent` / `-fg` | `#4f46e5` / `#ffffff` | `#818cf8` / `#0b0c0f` | Primary action fill, active tab indicator, focus rings |
-| `--folio-positive` / `-bg` | `#047857` / `rgba(5,150,105,0.1)` | `#34d399` / `rgba(52,211,153,0.12)` | Positive returns, success notices |
-| `--folio-negative` / `-bg` | `#cc2222` / `rgba(220,38,38,0.1)` | `#f87171` / `rgba(248,113,113,0.12)` | Negative returns, error messages, `variant="danger"` text |
+| `--folio-positive` / `-bg` | `#047857` / `#e6f5f0` | `#34d399` / `rgba(52,211,153,0.12)` | Positive returns, success notices |
+| `--folio-negative` / `-bg` | `#cc2222` / `#fce9e9` | `#f87171` / `rgba(248,113,113,0.12)` | Negative returns, error messages, `variant="danger"` text |
 | `--folio-negative-solid` / `-fg` | `#cc2222` / `#ffffff` | `#f87171` / `#0b0c0f` | Filled destructive confirmation (`variant="dangerSolid"`), error badges, swipe-to-delete — guarantees WCAG AA ≥ 4.5:1 in both themes |
 | `--folio-warning` / `-bg` | `#a34a07` / `rgba(217,119,6,0.12)` | `#fbbf24` / `rgba(251,191,36,0.12)` | PP data warnings, read-only notices, alert badges |
 
