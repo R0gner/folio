@@ -52,6 +52,7 @@ The rules for masks, ⋯ menus and primary actions are [AGENTS.md](../AGENTS.md)
 - **Share a view as an image (done):** the ⋯ menu makes an image laid out for sharing, without amounts unless they are turned on: overview, securities, holdings, allocation, income and costs, monthly returns.
 - **Price chart options (done):** average purchase price, logarithmic scale and markers for dividends, splits and notes on a security's price chart, chosen per device.
 - **Holdings by classification (done):** the holdings list grouped by a classification with value, gain and weight per category.
+- **Columns of your choice (done):** which figures Holdings, Securities and Watchlist show and in which order, also price changes from a day to five years, distance to the all-time high and limit prices; the security page shows its price range and all-time high.
 - **Trades by security or classification (done):** the trades list grouped with the sums per group, filtered by profit or loss, plus the turnover rate.
 - **Allocation over time as shares (done):** the stacked chart switches between value and percent.
 - **Earnings per security and year (done):** the breakdown by security splits into years or the months of a year; the chart compares up to five years as running totals.

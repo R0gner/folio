@@ -14,6 +14,7 @@ export interface SortState<F extends string> {
 }
 
 export interface SortStateOptions<F extends string> {
+  /** What the list can sort by now; sorted by anything else (a hidden column), it is back at `initial`. */
   fields: readonly F[];
   initial: F;
   initialDir?: SortDir;
@@ -24,6 +25,8 @@ export interface SortStateOptions<F extends string> {
 }
 
 const NO_FIELDS: readonly never[] = [];
+
+const flipped = <S extends { sortDir: SortDir }>(s: S): S => ({ ...s, sortDir: s.sortDir === 'desc' ? 'asc' : 'desc' });
 
 /** The one sort-state rule for every sortable list. */
 export function useSortState<F extends string>({
@@ -48,6 +51,12 @@ export function useSortState<F extends string>({
     },
   );
 
+  const current = useCallback(
+    (s: { sortBy: F; sortDir: SortDir }) => (fields.includes(s.sortBy) ? s : { sortBy: initial, sortDir: initialDir }),
+    [fields, initial, initialDir],
+  );
+  const { sortBy, sortDir } = current(state);
+
   const defaultDir = useCallback(
     (field: F): SortDir => (ascending.includes(field) ? 'asc' : 'desc'),
     [ascending],
@@ -59,23 +68,22 @@ export function useSortState<F extends string>({
   );
 
   const toggleDir = useCallback(
-    () => setState((s) => ({ ...s, sortDir: s.sortDir === 'desc' ? 'asc' : 'desc' })),
-    [setState],
+    () => setState((s) => flipped(current(s))),
+    [setState, current],
   );
 
   const onSort = useCallback(
     (key: string) => {
       const field = key as F;
-      setState((s) =>
-        s.sortBy === field
-          ? { ...s, sortDir: s.sortDir === 'desc' ? 'asc' : 'desc' }
-          : { sortBy: field, sortDir: defaultDir(field) },
-      );
+      setState((s) => {
+        const now = current(s);
+        return now.sortBy === field ? flipped(now) : { sortBy: field, sortDir: defaultDir(field) };
+      });
     },
-    [setState, defaultDir],
+    [setState, current, defaultDir],
   );
 
-  return { sortBy: state.sortBy, sortDir: state.sortDir, onSort, setSortField, toggleDir };
+  return { sortBy, sortDir, onSort, setSortField, toggleDir };
 }
 
 export type Comparator<T> = (a: T, b: T) => number;
@@ -90,8 +98,20 @@ export function byText<T>(get: (row: T) => string | null | undefined): Comparato
   return (a, b) => (get(a) ?? '').localeCompare(get(b) ?? '');
 }
 
+/** Sorted copy of `rows` by a value of each; rows without one come last in both directions. */
+export function sortByValue<T>(rows: readonly T[], get: (row: T) => number | string | null, dir: SortDir): T[] {
+  const factor = dir === 'asc' ? 1 : -1;
+  return rows
+    .map((row) => ({ row, value: get(row) }))
+    .sort(({ value: x }, { value: y }) => {
+      if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
+      return factor * (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y)));
+    })
+    .map(({ row }) => row);
+}
+
 /** Sorted copy of `rows`; `useSortedRows` for a component's one list. */
-export function sortRows<T, F extends string>(
+function sortRows<T, F extends string>(
   rows: readonly T[],
   { sortBy, sortDir }: Pick<SortState<F>, 'sortBy' | 'sortDir'>,
   comparators: Record<F, Comparator<T>>,

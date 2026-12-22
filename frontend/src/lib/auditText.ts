@@ -95,6 +95,9 @@ export function changeLabel(change: AuditChange, t: TFunction): string {
 /** A watchlist column id ("price", "change:1D") as the Watchlists page names it. */
 function columnName(id: string, t: TFunction): string {
   if (id === 'price') return t('watchlists.price');
+  if (id === 'allTimeHigh') return t('priceRange.fromHigh');
+  if (id === 'limit') return t('priceColumns.limit');
+  if (id === 'limitDistance') return t('priceColumns.limitDistance');
   const change = /^change:(.+)$/.exec(id);
   if (change) return t('watchlists.changeLong', { period: t(`watchlists.periodLong.${change[1]}`) });
   return id;

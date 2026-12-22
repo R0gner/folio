@@ -2,7 +2,8 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CalendarClock, CandlestickChart, FileText, FlaskConical, PieChart, Plus, RefreshCw, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { InstrumentMetadata, PricePoint, SecurityEventInfo, SecurityQuoteStatus } from '@/api/types';
+import { IS_DEMO_MODE } from '@/api/client';
+import type { InstrumentMetadata, PricePoint, SecurityEventInfo, SecurityPriceFigures, SecurityQuoteStatus } from '@/api/types';
 import { AttributeFields } from '@/components/maintenance/AttributeFields';
 import { ClassificationTab } from '@/components/maintenance/ClassificationTab';
 import { FeedSettingsFields, FeedTestNotices } from '@/components/maintenance/FeedSettingsFields';
@@ -15,10 +16,12 @@ import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { ColumnsEditor } from '@/components/ui/ColumnsEditor';
+import { ConfigurableList, type ColumnDef, type FixedColumn } from '@/components/ui/ConfigurableList';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
-import { FilterGroup, ListHeader } from '@/components/ui/ListHeader';
+import { FilterGroup } from '@/components/ui/ListHeader';
 import { Notice } from '@/components/ui/Notice';
 import { PagedList } from '@/components/ui/PagedList';
 import { PageTabs, TabPanel } from '@/components/ui/PageTabs';
@@ -28,6 +31,7 @@ import { Snackbar } from '@/components/ui/Snackbar';
 import { Switch } from '@/components/ui/Switch';
 import { FabSpacer, PrimaryAction } from '@/components/ui/Fab';
 import { useAttributeDraft } from '@/hooks/useAttributeDraft';
+import { useColumnChoice } from '@/components/ui/useColumnChoice';
 import { useCsvExportAction } from '@/hooks/useCsvExportAction';
 import { useDraft } from '@/hooks/useDraft';
 import { joinGuards } from '@/hooks/useGuardedSave';
@@ -37,6 +41,7 @@ import { usePageActions } from '@/hooks/usePageActions';
 import { isBoolean, isString, usePersistentState } from '@/hooks/usePersistentState';
 import { useLiveSecurity } from '@/hooks/useLive';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
+import { usePriceColumns } from '@/components/domain/usePriceColumns';
 import {
   useCanWrite,
   useDataChangesMutation,
@@ -44,6 +49,7 @@ import {
   useInstrumentsQuery,
   useQuoteFeedsQuery,
   useQuoteStatusQuery,
+  useSecurityPricesQuery,
   useTestQuoteFeedMutation,
   useWriteLockReason,
 } from '@/hooks/useQueries';
@@ -56,6 +62,7 @@ import { changedProperties, missingSetting, settingLabel, settingsFor, withPrope
 import { feedName } from '@/lib/feedName';
 import { splitRatio } from '@/lib/splitRatio';
 import { formatDate, formatPrice, type DisplayLocale } from '@/lib/format';
+import { isPriceColumn } from '@/lib/priceRange';
 import { feedDraftKey, withWatchlist, type SecurityPrefill } from '@/lib/securitySearch';
 import { ATTENTION_FILTER_KEY, quoteStatusText } from '@/lib/quoteStatus';
 import { SECURITY_EDIT_TABS, dataSecurityPath, findSourcePath, settingsPath, type SecurityEditTab } from '@/lib/routes';
@@ -87,7 +94,14 @@ export function DataSecuritiesPage({ create, findSource }: { create?: 'search' |
   const openNew = useOpenNewSecurity();
   const flow = useNewSecurity();
   const exportAction = useCsvExportAction({ kind: 'securities', includeRetired: true });
-  const pageActions = useMemo(() => (exportAction ? [exportAction] : []), [exportAction]);
+  const listShown = isSplit || !(target || create);
+  const columnDefs = useSecurityColumns();
+  const columns = useColumnChoice('folio.data.securities.columns', columnDefs, NO_COLUMNS);
+  const columnsAction = columns.action;
+  const pageActions = useMemo(
+    () => [...(listShown ? [columnsAction] : []), ...(exportAction ? [exportAction] : [])],
+    [exportAction, listShown, columnsAction],
+  );
   usePageActions(pageActions);
   // Desktop split view replaces history on row selection so Back leaves the mask in one click;
   // below lg (single pane), opening the first item pushes so Back returns to the list.
@@ -111,7 +125,7 @@ export function DataSecuritiesPage({ create, findSource }: { create?: 'search' |
             }
             selected={Boolean(target || create)}
             emptyHint={t('data.securities.selectHint')}
-            list={<SecurityList instruments={data.instruments} selectedUuid={target} onSelect={(uuid) => open(uuid, tab)} />}
+            list={<SecurityList columnIds={columns.ids} instruments={data.instruments} selectedUuid={target} onSelect={(uuid) => open(uuid, tab)} />}
             editor={
               create ? (
                 <NewSecurityStep step={create} hitKey={key} flow={flow} instruments={data.instruments} />
@@ -133,6 +147,7 @@ export function DataSecuritiesPage({ create, findSource }: { create?: 'search' |
         )}
       </QueryState>
       {!target && !create && <FabSpacer />}
+      <ColumnsEditor {...columns.editor} />
     </Page>
   );
 }
@@ -165,11 +180,38 @@ function NewSecurityStep({
   return <MasterForm instruments={instruments} create={{ flow, prefill: { name: flow.params.q, isin: flow.params.isin, wkn: flow.params.wkn, ticker: flow.params.ticker } }} />;
 }
 
+/** Columns are an extra here: the name with its identifiers and quote status says what the mask needs. */
+const NO_COLUMNS: readonly string[] = [];
+const noFigures = () => undefined;
+
+function useSecurityColumns(pricesOf: (i: InstrumentMetadata) => SecurityPriceFigures | undefined = noFigures) {
+  const { t } = useTranslation();
+  const priceColumns = usePriceColumns(pricesOf);
+  return useMemo<ColumnDef<InstrumentMetadata>[]>(() => {
+    const text = (id: string, label: string, get: (i: InstrumentMetadata) => string | null): ColumnDef<InstrumentMetadata> => ({
+      id,
+      label,
+      header: label,
+      group: t('instrument.masterData'),
+      sortValue: get,
+      cell: get,
+      compact: get,
+    });
+    return [
+      ...(IS_DEMO_MODE ? [] : priceColumns),
+      text('wkn', t('instrument.wkn'), (i) => i.wkn),
+      text('currency', t('instrument.currency'), (i) => i.currency),
+    ];
+  }, [t, priceColumns]);
+}
+
 function SecurityList({
+  columnIds,
   instruments,
   selectedUuid,
   onSelect,
 }: {
+  columnIds: readonly string[];
   instruments: readonly InstrumentMetadata[];
   selectedUuid?: string;
   onSelect: (uuid: string) => void;
@@ -188,12 +230,37 @@ function SecurityList({
     return instruments.filter((i) => hit(i) && (!attentionOnly || statusOf.get(i.uuid)?.needsAttention)).sort(byName);
   }, [instruments, search, attentionOnly, statusOf]);
 
+  const prices = useSecurityPricesQuery({ enabled: columnIds.some(isPriceColumn) }).data;
+  const pricesOf = useMemo(() => {
+    const byUuid = new Map(prices?.securities.map((p) => [p.uuid, p]));
+    return (i: InstrumentMetadata) => byUuid.get(i.uuid);
+  }, [prices]);
+  const defs = useSecurityColumns(pricesOf);
+  const fixed = useMemo<FixedColumn<InstrumentMetadata>>(() => {
+    const name = (i: InstrumentMetadata) => (
+      <>
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span className="text-sm font-medium text-fg truncate">{i.name}</span>
+          {i.retired && <Badge className="shrink-0">{t('accounts.retired')}</Badge>}
+        </div>
+        <div className="text-[11px] text-fg-muted truncate">{[i.isin, i.ticker, i.currency].filter(Boolean).join(' · ')}</div>
+        <QuoteStatusLine status={statusOf.get(i.uuid)} locale={locale} />
+      </>
+    );
+    return { header: t('data.securities.name'), sortValue: (i) => i.name, cell: name, mobile: name };
+  }, [t, locale, statusOf]);
+
   return (
-    <>
-      <ListHeader
-        summary={null}
-        search={{ value: search, onChange: setSearch, placeholder: t('data.securities.search') }}
-        filter={{
+    <ConfigurableList
+      rows={rows}
+      fixed={fixed}
+      defs={defs}
+      columnIds={columnIds}
+      sortKey="folio.data.securities.sort"
+      summary={null}
+      header={{
+        search: { value: search, onChange: setSearch, placeholder: t('data.securities.search') },
+        filter: {
           activeCount: attentionOnly ? 1 : 0,
           onReset: () => setAttentionOnly(false),
           children: (
@@ -207,38 +274,16 @@ function SecurityList({
               onChange={(v) => setAttentionOnly(v === 'attention')}
             />
           ),
-        }}
-      />
-      <PagedList
-        rows={rows}
-        getRowKey={(i) => i.uuid}
-        rowType="object"
-        getRowHref={(i) => dataSecurityPath(i.uuid)}
-        onRowClick={(i) => onSelect(i.uuid)}
-        getRowAriaLabel={(i) => [i.name, i.retired ? t('accounts.retired') : '', [i.isin, i.ticker, i.currency].filter(Boolean).join(' · ')].filter(Boolean).join(' ')}
-        getRowClassName={(i) => (i.uuid === selectedUuid ? 'bg-accent/10' : undefined)}
-        emptyTitle={t(attentionOnly && !search ? 'quoteStatus.allFine' : 'data.securities.none')}
-        columns={[
-          {
-            id: 'name',
-            header: t('data.securities.name'),
-            fill: true,
-            cell: (i) => (
-              <>
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="font-medium text-fg truncate">{i.name}</span>
-                  {i.retired && <Badge className="shrink-0">{t('accounts.retired')}</Badge>}
-                </div>
-                <div className="text-[11px] text-fg-muted truncate">
-                  {[i.isin, i.ticker, i.currency].filter(Boolean).join(' · ')}
-                </div>
-                <QuoteStatusLine status={statusOf.get(i.uuid)} locale={locale} />
-              </>
-            ),
-          },
-        ]}
-      />
-    </>
+        },
+      }}
+      getRowKey={(i) => i.uuid}
+      rowType="object"
+      getRowHref={(i) => dataSecurityPath(i.uuid)}
+      onRowClick={(i) => onSelect(i.uuid)}
+      getRowAriaLabel={(i) => [i.name, i.retired ? t('accounts.retired') : '', [i.isin, i.ticker, i.currency].filter(Boolean).join(' · ')].filter(Boolean).join(' ')}
+      getRowClassName={(i) => (i.uuid === selectedUuid ? 'bg-accent/10' : undefined)}
+      emptyTitle={t(attentionOnly && !search ? 'quoteStatus.allFine' : 'data.securities.none')}
+    />
   );
 }
 

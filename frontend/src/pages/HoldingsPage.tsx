@@ -1,8 +1,8 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, List, PieChart, TriangleAlert, Wallet } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE } from '@/api/client';
-import type { HoldingItem, HoldingsResponse, IsoDate } from '@/api/types';
+import type { HoldingItem, HoldingsResponse, IsoDate, SecurityPriceFigures } from '@/api/types';
 import { DonutChart, type DonutSliceInput } from '@/components/charts/DonutChart';
 import { DonutLegend } from '@/components/charts/DonutLegend';
 import { CHART_PALETTE } from '@/components/charts/chartTheme';
@@ -14,22 +14,27 @@ import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/Badge';
 import { CardContent } from '@/components/ui/Card';
+import { ColumnsEditor } from '@/components/ui/ColumnsEditor';
+import type { ColumnDef } from '@/components/ui/ConfigurableList';
 import type { DataTableColumn } from '@/components/ui/DataTable';
 import { PagedList } from '@/components/ui/PagedList';
 import { EmptyState, ListSkeleton, QueryState } from '@/components/ui/QueryState';
 import { FilterGroup, ListHeader } from '@/components/ui/ListHeader';
 import { useOpenAccount, useOpenSecurity } from '@/hooks/useAppNavigation';
 import { useCategoryOptions } from '@/hooks/useCategoryOptions';
+import { useColumnChoice } from '@/components/ui/useColumnChoice';
 import { isOneOf, isString, usePersistentState } from '@/hooks/usePersistentState';
-import { useShareImage } from '@/hooks/usePageActions';
+import { usePageActions, useShareImage } from '@/hooks/usePageActions';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { useHoldingsQuery, usePrefetchSecurity } from '@/hooks/useQueries';
-import { byNumber, byText, sortRows, useSortState, type Comparator } from '@/hooks/useSort';
+import { usePriceColumns } from '@/components/domain/usePriceColumns';
+import { useHoldingsQuery, usePrefetchSecurity, useSecurityPricesQuery } from '@/hooks/useQueries';
+import { sortByValue, useSortState } from '@/hooks/useSort';
 import { accountPath, securityPath } from '@/lib/routes';
 import { cn } from '@/lib/cn';
 import { isIsoDate, todayIsoDate } from '@/lib/dates';
-import { formatCurrency, formatPercent, formatPrice, formatShares } from '@/lib/format';
+import { formatCurrency, formatIrr, formatPercent, formatPrice, formatShares } from '@/lib/format';
 import { groupedRows, holdingRowKey, positionRows, type HoldingsRow } from '@/lib/holdingRows';
+import { isPriceColumn } from '@/lib/priceRange';
 import { shareSubtitle } from '@/lib/shareImage/subtitle';
 
 const MAX_DONUT_SLICES = 10;
@@ -40,29 +45,14 @@ const CASH_COLOR = '#94a3b8';
 const VIEW_MODES = ['list', 'donut'] as const;
 type HoldingsViewMode = (typeof VIEW_MODES)[number];
 
-const SORT_FIELDS = [
-  'marketValue',
-  'weight',
-  'unrealizedGainPct',
-  'unrealizedGain',
-  'costBasis',
-  'currentPrice',
-  'shares',
-  'name',
-] as const;
-type SortField = (typeof SORT_FIELDS)[number];
+/** Shown until the user chooses; from 1024 to 1280 px without the ones marked `secondary`. */
+const DEFAULT_COLUMNS = ['shares', 'currentPrice', 'marketValue', 'costBasis', 'unrealizedGain', 'weight'] as const;
+type HoldingColumn = ColumnDef<HoldingsRow> & { secondary?: boolean };
 
-const COMPARATORS: Record<SortField, Comparator<HoldingItem>> = {
-  marketValue: byNumber((h) => h.marketValue),
-  weight: byNumber((h) => h.weight, -Infinity),
-  unrealizedGainPct: byNumber((h) => h.unrealizedGainPct, -Infinity),
-  unrealizedGain: byNumber((h) => h.unrealizedGain),
-  costBasis: byNumber((h) => h.costBasis),
-  currentPrice: byNumber((h) => h.currentPrice, -Infinity),
-  shares: byNumber((h) => h.shares),
-  name: byText((h) => h.name),
-};
-const BY_VALUE_DESC: Comparator<HoldingItem> = (a, b) => b.marketValue - a.marketValue;
+const BY_VALUE_DESC = (a: HoldingItem, b: HoldingItem) => b.marketValue - a.marketValue;
+const asRow = (item: HoldingItem): HoldingsRow => ({ kind: 'security', item });
+/** Reads a figure of a security; categories and cash have none of their own. */
+const ofSecurity = <V,>(get: (h: HoldingItem) => V) => (row: HoldingsRow): V | null => (row.kind === 'security' ? get(row.item) : null);
 
 function gainTone(gain: number): 'positive' | 'negative' | 'default' {
   return gain > 0 ? 'positive' : gain < 0 ? 'negative' : 'default';
@@ -133,6 +123,17 @@ function CategoryPart({ part, ownLine = false }: { part: number | undefined; own
   return ownLine ? <div className="mt-0.5 truncate text-[11px] tabular-nums text-fg-muted">{text}</div> : <> · {text}</>;
 }
 
+/** The chosen extra figure of a position on its own line; nothing when the position has none. */
+function PhoneFigure({ label, children }: { label: string; children: ReactNode }) {
+  if (children === null || children === undefined) return null;
+  return (
+    <div className="mt-0.5 flex min-w-0 items-baseline gap-1 text-[11px] tabular-nums text-fg-muted">
+      <span className="truncate">{label}</span>
+      <span className="shrink-0 text-fg">{children}</span>
+    </div>
+  );
+}
+
 function MobileGain({
   figures,
   currency,
@@ -156,6 +157,168 @@ function MobileGain({
   );
 }
 
+/** What the list of holdings can show besides the name. Amounts are in `currency`, prices in that of the security. */
+function useHoldingColumns(currency: string, pricesOf: (row: HoldingsRow) => SecurityPriceFigures | undefined): HoldingColumn[] {
+  const { t } = useTranslation();
+  const { locale } = usePortfolio();
+  const priceColumns = usePriceColumns(pricesOf);
+  return useMemo(() => {
+    const position = t('holdings.position');
+    const result = t('holdings.result');
+    const money = (value: number, signed = false) => formatCurrency(value, currency, locale, { signed });
+    const amount = (id: string, label: string, get: (h: HoldingItem) => number): HoldingColumn => ({
+      id,
+      label,
+      header: label,
+      group: result,
+      sortValue: ofSecurity(get),
+      cell: ofSecurity((h) => <span className={GAIN_TEXT[gainTone(get(h))]}>{money(get(h), true)}</span>),
+      compact: ofSecurity((h) => money(get(h), true)),
+    });
+    const rate = (id: string, label: string, get: (h: HoldingItem) => number | null, format: typeof formatIrr): HoldingColumn => ({
+      id,
+      label,
+      header: label,
+      group: result,
+      sortValue: ofSecurity(get),
+      cell: ofSecurity((h) => <span className={GAIN_TEXT[gainTone(get(h) ?? 0)]}>{format(get(h), locale)}</span>),
+      compact: ofSecurity((h) => format(get(h), locale)),
+    });
+    const averagePrice = ofSecurity((h) => (h.averagePurchasePrice > 0 ? formatPrice(h.averagePurchasePrice, currency, locale) : null));
+    return [
+      {
+        id: 'shares',
+        secondary: true,
+        header: t('holdings.shares'),
+        label: t('holdings.shares'),
+        group: position,
+        sortValue: ofSecurity((h) => h.shares),
+        compact: ofSecurity((h) => formatShares(h.shares, locale)),
+        cell: (row) =>
+          row.kind !== 'security' ? null : (
+            <span className={cn('tabular-nums', row.item.shares < 0 ? 'text-negative font-medium' : 'text-fg-muted')}>
+              {formatShares(row.item.shares, locale)}
+            </span>
+          ),
+      },
+      {
+        id: 'currentPrice',
+        secondary: true,
+        header: t('holdings.price'),
+        label: t('holdings.price'),
+        group: position,
+        sortValue: ofSecurity((h) => h.currentPrice),
+        compact: ofSecurity((h) => formatPrice(h.currentPrice, h.securityCurrency, locale)),
+        cell: (row) =>
+          row.kind !== 'security' ? null : (
+            <span className="text-fg-muted">{formatPrice(row.item.currentPrice, row.item.securityCurrency, locale)}</span>
+          ),
+      },
+      {
+        id: 'marketValue',
+        header: t('holdings.marketValue'),
+        label: t('holdings.marketValue'),
+        group: position,
+        sortValue: ofSecurity((h) => h.marketValue),
+        compact: ofSecurity((h) => money(h.marketValue)),
+        cell: (row) => {
+          const value =
+            row.kind === 'group'
+              ? row.group.value
+              : row.kind === 'cash'
+                ? row.item.valueInReportingCurrency
+                : row.item.marketValue;
+          return (
+            <span className={cn('font-semibold tabular-nums', value < 0 ? 'text-negative' : 'text-fg')}>
+              {money(value)}
+            </span>
+          );
+        },
+      },
+      {
+        id: 'costBasis',
+        secondary: true,
+        header: t('holdings.costBasis'),
+        label: t('holdings.costBasis'),
+        group: position,
+        sortValue: ofSecurity((h) => h.costBasis),
+        compact: ofSecurity((h) => money(h.costBasis)),
+        cell: (row) => {
+          const figures = gainFigures(row);
+          return figures && <span className="text-fg-muted">{money(figures.costBasis)}</span>;
+        },
+      },
+      {
+        id: 'unrealizedGain',
+        header: t('holdings.gain'),
+        label: t('holdings.gain'),
+        group: result,
+        sortValue: ofSecurity((h) => h.unrealizedGain),
+        compact: ofSecurity((h) => money(h.unrealizedGain, true)),
+        cell: (row) => {
+          const figures = gainFigures(row);
+          if (!figures) return null;
+          // Nothing left to gain or lose; the realized result is on the security page.
+          if (row.kind === 'security' && row.item.closed) return <span className="text-fg-muted">—</span>;
+          const tone = gainTone(figures.unrealizedGain);
+          return (
+            <div className="flex flex-col items-end gap-0.5">
+              <span className={`text-xs font-medium tabular-nums ${GAIN_TEXT[tone]}`}>
+                {formatCurrency(figures.unrealizedGain, currency, locale, { signed: true })}
+              </span>
+              {figures.unrealizedGainPct !== null && (
+                <Badge variant={tone} className="tabular-nums text-[11px]">
+                  {formatPercent(figures.unrealizedGainPct, locale, { signed: true, isRatio: true })}
+                </Badge>
+              )}
+            </div>
+          );
+        },
+      },
+      {
+        id: 'weight',
+        header: t('holdings.weight'),
+        label: t('holdings.weight'),
+        group: position,
+        sortValue: ofSecurity((h) => h.weight),
+        compact: ofSecurity((h) => formatPercent(h.weight, locale, { isRatio: true, fractionDigits: 1 })),
+        cell: (row) => (
+          <span className={cn('tabular-nums', row.kind === 'group' ? 'font-semibold text-fg' : 'text-fg-muted')}>
+            {formatPercent((row.kind === 'group' ? row.group : row.item).weight, locale, { isRatio: true, fractionDigits: 1 })}
+          </span>
+        ),
+      },
+      {
+        id: 'averagePurchasePrice',
+        label: t('holdings.averagePrice'),
+        header: t('holdings.averagePrice'),
+        group: position,
+        sortValue: ofSecurity((h) => (h.averagePurchasePrice > 0 ? h.averagePurchasePrice : null)),
+        cell: averagePrice,
+        compact: averagePrice,
+      },
+      {
+        id: 'wkn',
+        label: t('instrument.wkn'),
+        header: t('instrument.wkn'),
+        group: position,
+        sortValue: ofSecurity((h) => h.wkn),
+        cell: ofSecurity((h) => h.wkn),
+        compact: ofSecurity((h) => h.wkn),
+      },
+      amount('totalGain', t('holdings.totalGain'), (h) => h.totalGain),
+      amount('realizedGain', t('holdings.realizedGain'), (h) => h.realizedGain),
+      amount('dividendsTotal', t('holdings.dividends'), (h) => h.dividendsTotal),
+      rate('ttwror', t('performance.colTtwror'), (h) => h.ttwror, (v, l) => formatPercent(v, l, { isRatio: true, signed: true })),
+      rate('irr', t('performance.colIrr'), (h) => h.irr, formatIrr),
+      // The price itself is `currentPrice`, which the holdings bring along.
+      ...(IS_DEMO_MODE ? [] : priceColumns.filter((d) => d.id !== 'price')),
+    ];
+  }, [t, locale, currency, priceColumns]);
+}
+
+const noPrices = () => undefined;
+
 export function HoldingsPage() {
   const { t } = useTranslation();
   const { currency, locale, filter } = usePortfolio();
@@ -167,12 +330,6 @@ export function HoldingsPage() {
     isValid: isOneOf(VIEW_MODES),
   });
   const [search, setSearch] = usePersistentState('folio.holdings.search', '', { isValid: isString });
-  const sort = useSortState<SortField>({
-    fields: SORT_FIELDS,
-    initial: 'marketValue',
-    ascending: ['name'],
-    persistKey: 'folio.holdings.sort',
-  });
 
   const [closedFilter, setClosedFilter] = usePersistentState<'closed'[]>('folio.holdings.closed', [], {
     isValid: (v) => Array.isArray(v) && v.every((x) => x === 'closed'),
@@ -182,6 +339,11 @@ export function HoldingsPage() {
     storage: 'memory',
     isValid: (v) => v === null || isIsoDate(v),
   });
+
+  // The editor needs only the names of the columns, so it does not wait for any figures.
+  const columnOptions = useHoldingColumns(currency, noPrices);
+  const columnChoice = useColumnChoice('folio.holdings.columns', columnOptions, DEFAULT_COLUMNS);
+  const pricesWanted = columnChoice.ids.some(isPriceColumn);
 
   // A lasting choice; another file without this classification shows the plain list.
   const [groupBy, setGroupBy] = usePersistentState<string | null>('folio.holdings.groupBy', null, {
@@ -197,6 +359,8 @@ export function HoldingsPage() {
 
   // The ring only has open positions, ungrouped.
   const isList = viewMode === 'list';
+  const columnsAction = columnChoice.action;
+  usePageActions(useMemo(() => (isList ? [columnsAction] : []), [isList, columnsAction]));
   const holdingsQuery = useHoldingsQuery({
     includeZero: isList && closedFilter.length > 0,
     to: asOf ?? undefined,
@@ -213,11 +377,39 @@ export function HoldingsPage() {
   const activeCurrency = data?.currency ?? currency;
 
   const query = search.trim().toLowerCase();
-  const { sortBy, sortDir } = sort;
-  const rowOptions = useMemo(
-    () => ({ query, sort: (items: readonly HoldingItem[]) => sortRows(items, { sortBy, sortDir }, COMPARATORS, BY_VALUE_DESC) }),
-    [query, sortBy, sortDir],
+  const prices = useSecurityPricesQuery({ to: asOf ?? undefined, enabled: isList && pricesWanted }).data;
+  const pricesOf = useMemo(() => {
+    const byUuid = new Map(prices?.securities.map((p) => [p.uuid, p]));
+    return (row: HoldingsRow) => (row.kind === 'security' ? byUuid.get(row.item.securityUuid) : undefined);
+  }, [prices]);
+  const defs = useHoldingColumns(activeCurrency, pricesOf);
+  const shownColumns = useMemo(
+    () => columnChoice.ids.map((id) => defs.find((d) => d.id === id)).filter((d): d is HoldingColumn => Boolean(d)),
+    [columnChoice.ids, defs],
   );
+  const phoneExtra = columnChoice.isDefault ? undefined : shownColumns.find((d) => !DEFAULT_COLUMNS.some((id) => id === d.id));
+
+  const phoneSort: { value: string; label: string }[] = [
+    { value: 'marketValue', label: t('holdings.marketValue') },
+    { value: 'weight', label: t('holdings.weight') },
+    { value: 'unrealizedGainPct', label: t('holdings.returnPct') },
+    { value: 'unrealizedGain', label: t('holdings.gain') },
+    { value: 'name', label: t('holdings.security') },
+    ...(phoneExtra ? [{ value: phoneExtra.id, label: phoneExtra.label }] : []),
+  ];
+  const sort = useSortState<string>({
+    fields: [...phoneSort.map((o) => o.value), ...shownColumns.map((d) => d.id)],
+    initial: 'marketValue',
+    ascending: ['name', 'wkn'],
+    persistKey: 'folio.holdings.sort',
+  });
+  const { sortBy, sortDir } = sort;
+  const sortValue = defs.find((d) => d.id === sortBy)?.sortValue;
+  const rowOptions = useMemo(() => {
+    const get = (h: HoldingItem) =>
+      sortBy === 'name' ? h.name : sortBy === 'unrealizedGainPct' ? h.unrealizedGainPct : (sortValue?.(asRow(h)) ?? null);
+    return { query, sort: (items: readonly HoldingItem[]) => sortByValue([...items].sort(BY_VALUE_DESC), get, sortDir) };
+  }, [query, sortBy, sortDir, sortValue]);
   const positions = useMemo(() => (data ? positionRows(data, rowOptions) : []), [data, rowOptions]);
   const sortedHoldings = useMemo(() => positions.flatMap((row) => (row.kind === 'security' ? [row.item] : [])), [positions]);
   const allShown = sortedHoldings.length === data?.holdings.length;
@@ -266,6 +458,7 @@ export function HoldingsPage() {
         header: t('holdings.security'),
         sortKey: 'name',
         fill: true,
+        cellClassName: 'min-w-36',
         cell: (row) =>
           row.kind === 'group' ? (
             <GroupName row={row} foldable={!query} />
@@ -293,98 +486,19 @@ export function HoldingsPage() {
             </div>
           ),
       },
-      {
-        id: 'shares',
-        secondary: true,
-        header: t('holdings.shares'),
-        align: 'right',
-        sortKey: 'shares',
-        cell: (row) =>
-          row.kind !== 'security' ? null : (
-            <span className={cn('tabular-nums', row.item.shares < 0 ? 'text-negative font-medium' : 'text-fg-muted')}>
-              {formatShares(row.item.shares, locale)}
-            </span>
-          ),
-      },
-      {
-        id: 'currentPrice',
-        secondary: true,
-        header: t('holdings.price'),
-        align: 'right',
-        sortKey: 'currentPrice',
-        cellClassName: 'tabular-nums text-fg-muted',
-        cell: (row) =>
-          row.kind !== 'security' ? null : formatPrice(row.item.currentPrice, row.item.securityCurrency, locale),
-      },
-      {
-        id: 'marketValue',
-        header: t('holdings.marketValue'),
-        align: 'right',
-        sortKey: 'marketValue',
-        cell: (row) => {
-          const value =
-            row.kind === 'group'
-              ? row.group.value
-              : row.kind === 'cash'
-                ? row.item.valueInReportingCurrency
-                : row.item.marketValue;
-          return (
-            <span className={cn('font-semibold tabular-nums', value < 0 ? 'text-negative' : 'text-fg')}>
-              {formatCurrency(value, activeCurrency, locale)}
-            </span>
-          );
-        },
-      },
-      {
-        id: 'costBasis',
-        secondary: true,
-        header: t('holdings.costBasis'),
-        align: 'right',
-        sortKey: 'costBasis',
-        cellClassName: 'tabular-nums text-fg-muted',
-        cell: (row) => {
-          const figures = gainFigures(row);
-          return figures && formatCurrency(figures.costBasis, activeCurrency, locale);
-        },
-      },
-      {
-        id: 'unrealizedGain',
-        header: t('holdings.gain'),
-        align: 'right',
-        sortKey: 'unrealizedGain',
-        cell: (row) => {
-          const figures = gainFigures(row);
-          if (!figures) return null;
-          // Nothing left to gain or lose; the realized result is on the security page.
-          if (row.kind === 'security' && row.item.closed) return <span className="text-fg-muted">—</span>;
-          const tone = gainTone(figures.unrealizedGain);
-          return (
-            <div className="flex flex-col items-end gap-0.5">
-              <span className={`text-xs font-medium tabular-nums ${GAIN_TEXT[tone]}`}>
-                {formatCurrency(figures.unrealizedGain, activeCurrency, locale, { signed: true })}
-              </span>
-              {figures.unrealizedGainPct !== null && (
-                <Badge variant={tone} className="tabular-nums text-[11px]">
-                  {formatPercent(figures.unrealizedGainPct, locale, { signed: true, isRatio: true })}
-                </Badge>
-              )}
-            </div>
-          );
-        },
-      },
-      {
-        id: 'weight',
-        header: t('holdings.weight'),
-        align: 'right',
-        sortKey: 'weight',
-        cell: (row) => (
-          <span className={cn('tabular-nums', row.kind === 'group' ? 'font-semibold text-fg' : 'text-fg-muted')}>
-            {formatPercent((row.kind === 'group' ? row.group : row.item).weight, locale, { isRatio: true, fractionDigits: 1 })}
-          </span>
-        ),
-      },
+      ...shownColumns.map(
+        (d): DataTableColumn<HoldingsRow> => ({
+          id: d.id,
+          header: d.header,
+          align: 'right',
+          sortKey: d.id,
+          secondary: columnChoice.isDefault && d.secondary,
+          cellClassName: 'tabular-nums whitespace-nowrap',
+          cell: d.cell,
+        }),
+      ),
     ],
-    [t, locale, activeCurrency, query],
+    [t, query, shownColumns, columnChoice.isDefault],
   );
 
   const renderMobileRow = (row: HoldingsRow) => {
@@ -456,6 +570,7 @@ export function HoldingsPage() {
             )}
           </div>
           <CategoryPart part={row.part} ownLine />
+          {phoneExtra && <PhoneFigure label={phoneExtra.label}>{phoneExtra.compact(row)}</PhoneFigure>}
         </>
       ),
       aside: (
@@ -530,13 +645,7 @@ export function HoldingsPage() {
                   search={{ value: search, onChange: setSearch, placeholder: t('holdings.searchPlaceholder') }}
                   sort={{
                     state: sort,
-                    options: [
-                      { value: 'marketValue', label: t('holdings.marketValue') },
-                      { value: 'weight', label: t('holdings.weight') },
-                      { value: 'unrealizedGainPct', label: t('holdings.returnPct') },
-                      { value: 'unrealizedGain', label: t('holdings.gain') },
-                      { value: 'name', label: t('holdings.security') },
-                    ],
+                    options: phoneSort,
                   }}
                   filter={
                     IS_DEMO_MODE
@@ -587,6 +696,7 @@ export function HoldingsPage() {
           </PageSection>
         )}
       </QueryState>
+      <ColumnsEditor {...columnChoice.editor} phoneHint={t('holdings.phoneColumnsHint')} />
     </Page>
   );
 }

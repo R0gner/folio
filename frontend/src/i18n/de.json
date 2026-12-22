@@ -541,7 +541,14 @@
     "totalValue": "Gesamtwert",
     "cash": "Bargeld",
     "negativeShares": "Negativer Bestand",
-    "noQuote": "Kein Kurs"
+    "noQuote": "Kein Kurs",
+    "averagePrice": "Ø Einstandskurs",
+    "totalGain": "Gewinn gesamt",
+    "realizedGain": "Realisierter Gewinn",
+    "dividends": "Dividenden",
+    "position": "Position",
+    "result": "Ergebnis",
+    "phoneColumnsHint": "Auf dem Handy zeigt jede Position zusätzlich die oberste Spalte, die nicht zum Standard gehört."
   },
   "attributes": {
     "title": "Attribute",
@@ -2281,5 +2288,17 @@
     "csv": "Als CSV herunterladen",
     "csvStatement": "Umsätze als CSV herunterladen",
     "csvQuotes": "Kurse als CSV herunterladen"
+  },
+  "priceRange": {
+    "allTimeHigh": "Allzeithoch",
+    "fromHigh": "Abstand zum Allzeithoch",
+    "period": "Kursspanne im Zeitraum",
+    "reached": "am {{date}} · aktuell {{distance}}",
+    "days": "Tief am {{low}} · Hoch am {{high}}"
+  },
+  "priceColumns": {
+    "limit": "Limit",
+    "limitDistance": "Abstand zum Limit",
+    "toLimit": "Bis Limit"
   }
 }

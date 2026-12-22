@@ -547,7 +547,7 @@ features:
   view:
     status: partial
     since: 0.4.0
-    note: Limit, Abstand und „Erreicht“ auf der Wertpapierseite; keine Spalte und kein Filter in Listen
+    note: Limit, Abstand und „Erreicht“ auf der Wertpapierseite und als sortierbare Spalten in Beständen, Wertpapieren und Watchlist; kein eigener Filter
   edit:
     status: done
     since: 0.4.0
@@ -637,14 +637,14 @@ features:
   view:
     status: partial
     since: 0.2.8
-    note: Tagesänderung (Detailseite, Watchlist) und Änderung über 1W bis 5J und YTD (Watchlist-Spalten); kein ATH, SMA, Kursspanne
+    note: Änderung über 1T bis 5J und YTD und Abstand zum Allzeithoch als Spalten in Beständen, Wertpapieren und Watchlist; Kursspanne auf der Wertpapierseite; kein SMA, keine letzte Buchung
   edit:
     status: n/a
     since: null
   api:
     status: partial
     since: 0.2.8
-    note: changePct/previousPriceDate, Watchlist-Einträge mit changes je Zeitraum; kein ATH, SMA, Kursspanne
+    note: security-prices und Watchlist-Einträge mit changes je Zeitraum und allTimeRange, periodRange je Wertpapier; kein SMA
   sources:
   - 'handbuch: en/concepts/portfolio-performance-terminology.md'
   - 'client: views/columns/*'
@@ -2538,14 +2538,14 @@ features:
   view:
     status: partial
     since: 0.4.0
-    note: Periodenperformance (TTWROR, IZF, Gewinne) und Dividendenkennzahlen in Performance → Wertpapiere; kein ATH, SMA, Kursspanne in Beständen
+    note: TTWROR, IZF, Gewinne, Dividenden, Kursänderung und Abstand zum Allzeithoch als wählbare Spalten in Beständen, je Zeitraum in Performance → Wertpapiere (dort mit Kursspanne im Detail); kein SMA, keine Devisen-Spalten
   edit:
     status: n/a
     since: null
   api:
     status: partial
     since: 0.1.0
-    note: ttwror, irr, Dividenden je Bestand; kein ATH, SMA, Kursspanne, Devisen
+    note: ttwror, irr, Dividenden je Bestand, allTimeRange und periodRange je Wertpapier; kein SMA, Devisen
   sources:
   - 'handbuch: en/reference/view/reports/statement/index.md'
   - 'client: StatementOfAssetsViewer, ReportingPeriodColumnOptions'
@@ -2927,16 +2927,16 @@ features:
   weight: 1
   pp_since: 0.59.1
   view:
-    status: partial
+    status: done
     since: 0.4.0
-    note: Höchststand des Gesamtwerts; ATH je Wertpapier fehlt
+    note: Höchststand des Gesamtwerts, Allzeithoch je Wertpapier mit Abstand
   edit:
     status: n/a
     since: null
   api:
-    status: partial
+    status: done
     since: 0.4.0
-    note: Höchststand des Gesamtwerts; ATH je Wertpapier fehlt
+    note: Höchststand des Gesamtwerts, Allzeithoch je Wertpapier mit Abstand
   sources:
   - 'handbuch: en/reference/view/reports/performance/dashboard.md'
   - 'core: AllTimeHigh'
@@ -3815,7 +3815,7 @@ features:
   view:
     status: partial
     since: 0.1.2
-    note: Sortierung, gespeichert im Browser; keine Spaltenwahl
+    note: Spaltenwahl und Reihenfolge in Beständen, Wertpapieren und Watchlist, Sortierung; kein Umbenennen, keine Summenzeile, feste Spalten in den übrigen Listen
   edit:
     status: n/a
     since: null

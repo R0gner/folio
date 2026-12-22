@@ -255,7 +255,7 @@ export function DataTaxonomiesPage() {
         return (
           <Page>
             <MaskLayout
-              asideWidth={{ initial: 380, min: 260, max: 640 }}
+              asideWidth={{ initial: 380, min: 260, max: 900 }}
               header={
                 <PageHeader
                   variant="detail"

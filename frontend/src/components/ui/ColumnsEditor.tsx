@@ -29,6 +29,7 @@ export function ColumnsEditor({
   onApply,
   busy = false,
   error,
+  phoneHint,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -39,6 +40,8 @@ export function ColumnsEditor({
   busy?: boolean;
   /** E.g. a `MutationError` of the save. */
   error?: ReactNode;
+  /** What phones show of the choice, when that is not simply the first two columns. */
+  phoneHint?: string;
 }) {
   const { t } = useTranslation();
   const [prevOpen, setPrevOpen] = useState(open);
@@ -67,6 +70,7 @@ export function ColumnsEditor({
         </>
       }
     >
+      {phoneHint && <p className="mb-2 text-xs text-fg-muted md:hidden">{phoneHint}</p>}
       <Draft options={options} ids={ids} setIds={setIds} error={error} />
     </BottomSheet>
   );

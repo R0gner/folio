@@ -2,11 +2,9 @@ import { useTranslation } from 'react-i18next';
 import type { AttributeTypeInfo, LimitState } from '@/api/types';
 import { Badge } from '@/components/ui/Badge';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { parseLink } from '@/lib/attributes';
+import { limitText, parseLink } from '@/lib/attributes';
 import { asIsoDate } from '@/lib/dates';
 import { formatCurrency, formatDate, formatPercent, formatPrice, formatRatio, formatShares } from '@/lib/format';
-
-const SIGNS: Record<string, string> = { '>=': '≥', '<=': '≤' };
 
 /** One attribute value of a security, by its kind; a limit also says how far the price is from it. */
 export function AttributeValue({
@@ -25,7 +23,7 @@ export function AttributeValue({
   if (limit) {
     return (
       <span className="inline-flex flex-wrap items-baseline justify-end gap-x-2 gap-y-1">
-        <span>{`${SIGNS[limit.operator] ?? limit.operator} ${formatPrice(limit.price, currency, locale)}`}</span>
+        <span>{limitText(limit, currency, locale)}</span>
         {limit.reached ? (
           <Badge variant="warning">{t('attributes.limitReached')}</Badge>
         ) : (

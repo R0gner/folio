@@ -47,7 +47,7 @@ export const SplitView = forwardRef<HTMLDivElement, SplitViewProps>(function Spl
       ref={ref}
       className={cn(
         'lg:grid lg:gap-5',
-        side && (asideEnd ? 'lg:grid-cols-[minmax(0,1fr)_var(--split-w)]' : 'lg:grid-cols-[var(--split-w)_minmax(0,1fr)]'),
+        side && (asideEnd ? 'lg:grid-cols-[minmax(0,1fr)_min(var(--split-w),65%)]' : 'lg:grid-cols-[min(var(--split-w),65%)_minmax(0,1fr)]'),
         className,
       )}
       style={{ ...style, ['--split-w' as string]: `${width}px` }}

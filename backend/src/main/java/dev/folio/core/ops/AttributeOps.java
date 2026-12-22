@@ -245,7 +245,8 @@ public final class AttributeOps {
         return new AttributesReport(fileId, types, values, limits(client, today));
     }
 
-    private static List<LimitState> limits(Client client, LocalDate today) {
+    /** Every limit price of a security against its latest price up to {@code today}. */
+    public static List<LimitState> limits(Client client, LocalDate today) {
         List<AttributeType> types = client.getSettings().getAttributeTypes()
             .filter(t -> Target.of(t) == Target.SECURITY && Kind.of(t) == Kind.LIMIT_PRICE).toList();
         List<LimitState> out = new ArrayList<>();

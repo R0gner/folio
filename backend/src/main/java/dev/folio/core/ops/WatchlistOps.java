@@ -5,19 +5,16 @@ import dev.folio.core.ErrorCode;
 import dev.folio.core.CoreErrors.CoreDuplicateException;
 import dev.folio.core.CoreErrors.CoreNotFoundException;
 import dev.folio.core.CoreErrors.CoreValidationException;
-import dev.folio.core.PriceChange;
-import dev.folio.core.model.Nullable;
+import dev.folio.core.SecurityPrices;
+import dev.folio.core.SecurityPrices.SecurityPriceFigures;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.UnaryOperator;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.ConfigurationSet;
 import name.abuchen.portfolio.model.ConfigurationSet.Configuration;
@@ -39,35 +36,16 @@ public final class WatchlistOps {
 
     static final String COLUMNS_SET = "folio-watchlist-columns";
 
-    /**
-     * Price change periods, counted back from the latest price's date (like 1D: stale or delisted quotes
-     * still show how the security moved over that span). YTD is calendar based: since the last price of
-     * the year before today's.
-     */
-    private static final Map<String, UnaryOperator<LocalDate>> PERIODS = new LinkedHashMap<>();
-
-    static {
-        PERIODS.put("1W", d -> d.minusWeeks(1));
-        PERIODS.put("1M", d -> d.minusMonths(1));
-        PERIODS.put("3M", d -> d.minusMonths(3));
-        PERIODS.put("6M", d -> d.minusMonths(6));
-        PERIODS.put("YTD", d -> LocalDate.of(d.getYear() - 1, 12, 31));
-        PERIODS.put("1Y", d -> d.minusYears(1));
-        PERIODS.put("3Y", d -> d.minusYears(3));
-        PERIODS.put("5Y", d -> d.minusYears(5));
-    }
-
-    /** "1D" is the change against the price before the latest one (usually the previous trading day). */
-    private static final List<String> PERIOD_CODES = concat(List.of("1D"), List.copyOf(PERIODS.keySet()));
-
     /** Column ids a watchlist table can show (the name column is always first and not part of it). */
     public static final List<String> COLUMNS =
-        concat(List.of("price"), PERIOD_CODES.stream().map(p -> "change:" + p).toList());
+        concat(List.of("price", "allTimeHigh", "limit", "limitDistance"), SecurityPrices.PERIOD_CODES.stream().map(p -> "change:" + p).toList());
 
     static final List<String> DEFAULT_COLUMNS = List.of("price", "change:1D");
 
     private static final String COLUMNS_DOC = "Table columns in display order (the name column always comes "
-        + "first): `price` (latest price and its date), `change:<period>` (price change, period 1D = against "
+        + "first): `price` (latest price and its date), `allTimeHigh` (distance of the latest "
+        + "price to the highest one), `limit` (the limit price that is reached or closest), `limitDistance` (how far the "
+        + "latest price is from it), `change:<period>` (price change, period 1D = against "
         + "the previous price, 1W, 1M, 3M, 6M, 1Y, 3Y, 5Y = since that long before the latest price, YTD = since the "
         + "last price of the previous year). "
         + "Folio's own view setting, stored in the file's settings; an empty list shows only the names.";
@@ -89,25 +67,10 @@ public final class WatchlistOps {
 
     public record DeleteInput(@Doc(value = "Name of the watchlist.", required = true) String name) {}
 
-    /** Price change of one period: ratio of the latest price to the reference price, and that price's date. */
-    public record PeriodChange(
-        @Doc(value = "Period code.", allowed = {"1D", "1W", "1M", "3M", "6M", "YTD", "1Y", "3Y", "5Y"}) String period,
-        @Doc("Ratio, e.g. 0.0082 for +0.82 %; null without a price that old.") Double pct,
-        @Nullable LocalDate since
-    ) {}
-
-    /** One listed security with its latest price and its price change over every period. */
-    public record WatchlistEntry(
-        String uuid, String name, @Nullable String isin, @Nullable String ticker, @Nullable String currency,
-        boolean retired,
-        Double latestPrice, @Nullable LocalDate latestPriceDate, Double changePct, @Nullable LocalDate previousPriceDate,
-        List<PeriodChange> changes
-    ) {}
-
     public record WatchlistState(
         String name,
         @Doc("Table columns in display order (defaults until set, see watchlist.update `columns`).") List<String> columns,
-        List<WatchlistEntry> securities
+        List<SecurityPriceFigures> securities
     ) {}
 
     public record WatchlistsReport(String fileId, List<WatchlistState> watchlists) {}
@@ -226,24 +189,8 @@ public final class WatchlistOps {
     }
 
     private static WatchlistState state(Client client, Watchlist w) {
-        LocalDate today = LocalDate.now();
-        return new WatchlistState(w.getName(), columns(client, w), w.getSecurities().stream()
-            .map(s -> entry(s, today)).toList());
-    }
-
-    private static WatchlistEntry entry(Security s, LocalDate today) {
-        PriceChange price = PriceChange.of(s, today);
-        List<PeriodChange> changes = new ArrayList<>();
-        changes.add(new PeriodChange("1D", price.pct(), price.previousDate()));
-        LocalDate latest = price.latestDate();
-        PERIODS.forEach((code, back) -> {
-            LocalDate reference = latest == null ? today : back.apply("YTD".equals(code) ? today : latest);
-            PriceChange p = PriceChange.since(s, today, reference);
-            changes.add(new PeriodChange(code, p.pct(), p.previousDate()));
-        });
-        return new WatchlistEntry(s.getUUID(), s.getName(), blankToNull(s.getIsin()), blankToNull(s.getTickerSymbol()),
-            s.getCurrencyCode(), s.isRetired(), price.latestValue(), price.latestDate(), price.pct(),
-            price.previousDate(), changes);
+        return new WatchlistState(w.getName(), columns(client, w),
+            SecurityPrices.of(client, w.getSecurities(), LocalDate.now()));
     }
 
     private static ConfigurationSet columnsSet(Client client) {
@@ -290,7 +237,4 @@ public final class WatchlistOps {
         return List.copyOf(out);
     }
 
-    private static String blankToNull(String v) {
-        return v == null || v.isBlank() ? null : v;
-    }
 }
