@@ -160,9 +160,9 @@ export interface ResolvedRoute {
  * about the app itself (settings, log, notices) none of the portfolio controls.
  */
 export type TopBarScope = 'analysis' | 'object' | 'app';
-const ANALYSIS_PATHS = ['/', '/holdings', '/transactions', '/accounts', PERFORMANCE_PATH, '/taxonomies', '/dividends', '/trades', '/dashboards'];
-/** Lists that follow the filters while a page of one entry shows all of it. */
-const ANALYSIS_LIST_PATHS = ['/plans'];
+const ANALYSIS_PATHS = ['/', '/holdings', '/transactions', PERFORMANCE_PATH, '/taxonomies', '/dividends', '/trades', '/dashboards'];
+/** Lists with the filters whose page of one entry shows all of it. */
+const ANALYSIS_LIST_PATHS = ['/plans', '/accounts'];
 const APP_PATHS = ['/settings', '/activity', NOTICES_PATH];
 
 export function topBarScope(pathname: string): TopBarScope {

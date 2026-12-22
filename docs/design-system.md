@@ -117,7 +117,7 @@ Every `<Button>` carries one explicit semantic role.
 | **`secondary`** | Surface fill + border (`bg-surface border-border text-fg`) | All regular secondary actions: **Cancel, Reset, Discard** in dialogs/sheets/forms, navigation actions ("To security"), and toolbar buttons ("Columns", "Check"). | Not for the primary confirmation of a dialog. |
 | **`edit`** | Light accent tint (`bg-accent/15 border-accent/40 text-accent`) | Exclusively for **Edit** triggers (e.g., `BookingSheet`). | Not for Create, Save, or generic links. |
 | **`danger`** | Red text + subtle red hover (`text-negative hover:bg-negative-bg`) | **Trigger** for a destructive action (e.g., Delete on the left of `EditorPane`, "Remove key" in a sheet body, trash icon in editors). | Never fake with `variant="ghost" className="text-negative"` (flagged by `no-adhoc-danger-button`). |
-| **`dangerSolid`** | Filled high-contrast red (`bg-negative-solid text-negative-fg`) | **Exclusively** for the final confirmation inside a destructive `ConfirmDialog`. | Never use in regular views, toolbars, or unconfirmed rows; never fake with `bg-negative text-white`. |
+| **`dangerSolid`** | Filled high-contrast red (`bg-negative-solid text-negative-fg`) | **Exclusively** for the final confirmation inside a destructive `ConfirmDialog`: delete, remove, and restoring a backup (it replaces the current file). | Never use in regular views, toolbars, or unconfirmed rows; never fake with `bg-negative text-white`. |
 | **`ghost`** | Transparent, muted text (`text-fg-muted`) | Icon buttons (`✕`, `⋯`, back arrow, sidebar toggle) and subtle borderless inline actions. | **Forbidden** for Cancel, Reset, or Discard next to a primary button in any dialog or sheet footer. |
 | **`pill` / `pillActive`** | Rounded compact pill (`size="pill"`, `h-8` + `::after` hit area) | Compact range/filter pill strips (e.g., fullscreen `TimeframeBar`). | Not for form or footer actions. |
 
@@ -173,7 +173,7 @@ Every `<Button>` carries one explicit semantic role.
 | Short settings, filters, pickers (API key, columns, periods, color picker, security: `SecurityField`) | **`BottomSheet`** | Bottom sheet (`rounded-t-2xl`, drag handle, swipe-to-close, `max-h-[85dvh]`) | Centered fixed-width dialog (`w-[28rem]`, `rounded-xl`) |
 | Event row details (booking, trade, backup, activity log) | **`DetailSheet`** + **`DetailFields`** | Bottom sheet | Right side panel (`420 px` wide, full height) |
 | Search / filter tree sheets | **`BottomSheet`** (`tall` + `pinned={<SearchInput />}`) | Fixed top edge (`top-16`), keyboard-safe pinned search | Fixed-height dialog or side panel (`panel`) |
-| Confirmations (delete, restore, apply split) | **`ConfirmDialog`** | Compact centered dialog (`size="sm"`) | Centered dialog (`max-w-sm`) |
+| Confirmations (delete, restore, apply split; also a removal inside a sheet, where a `Snackbar` with undo is out of reach) | **`ConfirmDialog`** | Compact centered dialog (`size="sm"`) | Centered dialog (`max-w-sm`) |
 | Multi-step workflows (PDF/CSV import) | **`ModalDialog size="lg"`** | Near-full-viewport dialog (`max-h-[90dvh]`) | Wide dialog (`max-w-3xl`) with scrollable body & subtle footer |
 
 `ModalDialog` supports `size="sm" | "md" | "lg"`. Never branch `desktop ? <ModalDialog> : <BottomSheet>` manually — `BottomSheet` already adapts at `md`.
@@ -201,7 +201,7 @@ Every route in `lib/routes.ts` belongs to one of four page types:
 
 | Page Type | Examples | `topBarScope` | Contextual Actions | Filled Primary / FAB? |
 |---|---|---|---|---|
-| **Analysis overview** | Overview, Holdings, Transactions, Accounts & Depots, Allocation, Dividends, Trades | `analysis` (file + account/depot + category + import/quotes) | `usePageActions`: desktop top bar **`PageActionBar`** (all contextual actions in one `⋯` menu); phone shell `⋯` sheet | **No** — keeps analysis pages calm |
+| **Analysis overview** | Overview, Holdings, Transactions, Accounts & Depots (the list), Allocation, Dividends, Trades | `analysis` (file + account/depot + category + import/quotes) | `usePageActions`: desktop top bar **`PageActionBar`** (all contextual actions in one `⋯` menu); phone shell `⋯` sheet | **No** — keeps analysis pages calm |
 | **Object detail** | Security detail (`/securities/:id`), Account/Depot detail (`/accounts/:id`) | `object` (file + import/quotes) | `usePageActions` (`PageActionBar` `⋯` menu on desktop, shell `⋯` sheet on phones); `PageHeader variant="detail"` | **No** |
 | **Editing / Maintenance mask** (`editing: true`) | Watchlists, Securities, Classifications, Files, plus contextual masks (`/data/accounts`, `/data/transactions`, `/data/plans`) | `object` (file switcher locked on unsaved edits) | `PrimaryAction` (filled button in header from `md`, `Fab` on phones, hidden while an editor is open); primary object actions (inline `EditableTitle`, Delete) directly visible in the mask header; Save/Discard/Delete in `EditorPane` | **Yes** (single primary create/save action) |
 | **App page** | Settings, Log, Alerts | `app` (no portfolio filters, no import/quotes) | Inline controls or `BottomSheet` | Only for saving settings (`default`) |

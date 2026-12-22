@@ -2300,9 +2300,9 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
       else previews++;
       assigned = JSON.parse(field(route, 'securities')).find((x) => x.key === 'isin:X')?.securityUuid ?? null;
       const newSecurities = [{ key: 'isin:X', name: 'BAYER AG NA', isin: BAYER.isin, wkn: null, ticker: null, currency: 'EUR', securityUuid: assigned }];
-      const item = { id: 'a-1', index: 0, filename: 'a.csv', type: 'BUY', date: '2026-03-02', securityName: 'BAYER AG NA', isin: BAYER.isin, ticker: null, newSecurity: !assigned, newSecurityKey: 'isin:X', shares: 2, amount: 50, fees: 0, taxes: 0, currency: 'EUR', importable: true, duplicate: false, duplicateReason: null, sameDocumentAs: null, warnings: [], portfolioUuid: null, accountUuid: inEuro.accounts[0].accountUuid, missingTarget: null };
+      const item = { id: 'a-1', index: 0, filename: 'a.csv', type: 'BUY', date: '2026-03-02', securityName: 'BAYER AG NA', isin: BAYER.isin, ticker: null, newSecurity: !assigned, newSecurityKey: 'isin:X', shares: 2, amount: 50, fees: 0, taxes: 0, currency: 'EUR', importable: true, duplicate: false, duplicateReason: null, duplicateOf: null, sameDocumentAs: null, warnings: [], portfolioUuid: null, accountUuid: inEuro.accounts[0].accountUuid, missingTarget: null };
       const deposit = { ...item, type: 'DEPOSIT', securityName: null, isin: null, newSecurity: false, newSecurityKey: null, shares: 0 };
-      const items = [item, { ...deposit, id: 'a-2', index: 1, duplicate: true }, { ...deposit, id: 'a-3', index: 2, importable: false, warnings: ['Wrong currency'] }];
+      const items = [item, { ...deposit, id: 'a-2', index: 1, duplicate: true, duplicateOf: { ownerUuid: 'd', ownerName: 'Other depot', date: '2026-03-02' } }, { ...deposit, id: 'a-3', index: 2, importable: false, warnings: ['Wrong currency'] }];
       return route.fulfill({ json: { fileId, dryRun: !commit, revision: 1, backupId: null, importedCount: commit ? 2 : 0, skippedDuplicates: 0, files: [{ document: 'a', ...inEuro, filename: 'a.csv', extractorLabel: 'Account Transactions', csvType: 'account-transaction', itemCount: 3, errors: [leftOut.message], problems: [leftOut] }], items, newSecurities } });
     });
     await page.getByRole('button', { name: 'More', exact: true }).click();
@@ -2332,6 +2332,7 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
     const ticked = () => dialog.locator('[role="checkbox"]').evaluateAll((rows) => rows.map((row) => row.getAttribute('aria-checked')).join());
     expect('import ticks what is new, offers the duplicate and not the error', await ticked(), 'true,true,false');
     await dialog.getByText('Wrong currency').waitFor();
+    await dialog.getByText('Already booked: Other depot, Mar 2, 2026').waitFor();
     await dialog.getByRole('checkbox', { name: /Duplicate/ }).click();
     expect('import with the duplicate ticked by hand', await ticked(), 'true,true,true');
     await pick();
@@ -2394,7 +2395,7 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
       targets = JSON.parse(field(route, 'targets')).map((t) => t.document ?? t.bank);
       const files = [['b', 'Bank B'], ['c', 'Bank B'], ['d', 'Bank D']].map(([document, extractorLabel]) => ({ document, ...inEuro, filename: `${document}.pdf`, extractorLabel, csvType: null, itemCount: 1, errors: [], problems: [] }));
       const newSecurities = [{ key: 'isin:N', name: 'New one', isin: null, wkn: null, ticker: null, currency: 'EUR', securityUuid: commit ? known : null }];
-      const boughtNew = { id: 'b-1', index: 0, filename: 'b.pdf', type: 'BUY', date: '2026-03-02', securityName: 'New one', isin: null, ticker: null, newSecurity: true, newSecurityKey: 'isin:N', shares: 2, amount: 50, fees: 0, taxes: 0, currency: 'EUR', importable: true, duplicate: false, duplicateReason: null, sameDocumentAs: null, warnings: [], portfolioUuid: null, accountUuid: null, missingTarget: null };
+      const boughtNew = { id: 'b-1', index: 0, filename: 'b.pdf', type: 'BUY', date: '2026-03-02', securityName: 'New one', isin: null, ticker: null, newSecurity: true, newSecurityKey: 'isin:N', shares: 2, amount: 50, fees: 0, taxes: 0, currency: 'EUR', importable: true, duplicate: false, duplicateReason: null, duplicateOf: null, sameDocumentAs: null, warnings: [], portfolioUuid: null, accountUuid: null, missingTarget: null };
       const response = { fileId, dryRun: true, revision: 1, backupId: null, importedCount: commit ? 1 : 0, skippedDuplicates: 0, files, items: [boughtNew], newSecurities };
       if (commit) return route.fulfill({ json: { ...response, dryRun: false } });
       return route.fulfill({ contentType: 'application/x-ndjson', body: `${JSON.stringify({ type: 'result', response })}\n` });
@@ -2666,6 +2667,53 @@ async function checkRulesBar(browser, baseUrl, fileId) {
   return { route: '/settings?tab=rules', combo: 'action bar', problems, violations: [] };
 }
 
+/** Removing a period of the file and restoring a backup ask first, with a red button; Cancel changes nothing. */
+async function checkAsksFirst(browser, baseUrl, fileId) {
+  const context = await browser.newContext({ viewport: VIEWPORTS.phone, isMobile: true, hasTouch: true, locale: 'en-US', reducedMotion: 'reduce' });
+  await context.addInitScript((f) => localStorage.setItem('folio.fileId', f), fileId);
+  const page = await context.newPage();
+  setTimeouts(page);
+  const problems = [];
+  const button = (scope, name) => scope.getByRole('button', { name, exact: true });
+  const isRed = async (dialog, name) => {
+    if (!(await button(dialog, name).getAttribute('class')).includes('bg-negative-solid')) problems.push(`"${name}" is not the red button`);
+  };
+  try {
+    // Two periods, so that one is left; the writes also leave the backup restored below.
+    const changes = ['Y2023', 'Y2024'].map((code) => ({ op: 'reportingPeriod.add', input: { code } }));
+    const added = await fetch(`${baseUrl}/api/v1/files/${fileId}/changes`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ changes }),
+    });
+    if (!added.ok) throw new Error(`adding periods: ${added.status} ${await added.text()}`);
+    await page.goto(`${baseUrl}/`, { waitUntil: 'load' });
+    await button(page, 'Custom period').first().tap();
+    const sheet = page.getByRole('dialog', { name: 'Period' });
+    await button(sheet, 'Edit').tap();
+    const bin = button(sheet, 'Remove 2023');
+    const ask = page.getByRole('dialog', { name: 'Remove 2023?' });
+    await bin.tap();
+    await isRed(ask, 'Remove');
+    await button(ask, 'Cancel').tap();
+    await ask.waitFor({ state: 'detached' });
+    if (!(await bin.isVisible())) problems.push('Cancel removed the period');
+    await bin.tap();
+    await button(ask, 'Remove').tap();
+    await ask.waitFor({ state: 'detached' });
+    await bin.waitFor({ state: 'detached' });
+    await button(sheet, 'Remove 2024').waitFor();
+
+    await page.goto(`${baseUrl}/activity`, { waitUntil: 'load' });
+    await page.getByRole('tab', { name: /^Backups/ }).tap();
+    await page.getByRole('button', { name: /^Backup / }).first().tap();
+    await button(page.getByRole('dialog'), 'Restore').tap();
+    await isRed(page.getByRole('dialog', { name: 'Restore snapshot backup?' }), 'Restore backup');
+  } catch (e) {
+    problems.push(`asks first: ${e.message}`);
+  }
+  await context.close();
+  return { route: '/activity', combo: 'asks first', problems, violations: [] };
+}
+
 const launched = arg('--url') ? null : launch(`e2e-${process.pid}`, arg('--scenario', 'multi-currency'), arg('--port') ? ['--port', arg('--port')] : []);
 const baseUrl = (arg('--url') ?? launched.baseUrl).replace(/\/+$/, '');
 let exitCode = 0;
@@ -2717,6 +2765,7 @@ try {
     if (plan && routeList.some((r) => r.startsWith('/data/plans/edit/'))) others.push(await checkStaleDraft(browser, baseUrl, fileId, plan));
     if (!arg('--url') && !READ_ONLY && routeList.includes('/data/securities')) others.push(await checkSecurityMask(browser, baseUrl, fileId));
     if (plan && routeList.includes('/plans')) others.push(await checkMovedPlan(browser, baseUrl, fileId, account));
+    if (launched && !READ_ONLY && routeList.includes('/activity')) others.push(await checkAsksFirst(browser, baseUrl, fileId));
     if (launched && fileId === fileIds[0] && routeList.includes('/data/files')) others.push(await checkLockedFile(browser, baseUrl, fileId, launched.dataDir));
     if (launched && !READ_ONLY && fileId === fileIds[0] && routeList.includes('/holdings')) others.push(await checkLinksKeepTheFile(browser, baseUrl, fileId));
     const combined = [...perCombo.flat(), ...others.flat()];
