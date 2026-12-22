@@ -32,18 +32,25 @@ export function PageMenu({ actions, label, className }: { actions: readonly Page
         <DropdownMenu.Content
           align="end"
           sideOffset={4}
+          onCloseAutoFocus={(e) => {
+            // An action that opened a field for typing (rename) keeps the focus there.
+            if (document.activeElement?.matches('input, textarea')) e.preventDefault();
+          }}
           onPointerDownOutside={(e) => suppressNextClick(e.detail.originalEvent.pointerType)}
           className="z-50 min-w-44 max-w-[min(20rem,var(--radix-dropdown-menu-content-available-width))] rounded-xl border border-border-strong bg-surface p-1 text-fg shadow-lg"
         >
-          {actions.map(({ id, label, icon: Icon, onSelect, group }, i) => (
+          {actions.map(({ id, label, icon: Icon, onSelect, group, danger }, i) => (
             <Fragment key={id}>
               {i > 0 && group !== actions[i - 1]?.group && <DropdownMenu.Separator className="my-1 h-px bg-border" />}
               <DropdownMenu.Item
                 data-action={id}
                 onSelect={onSelect}
-                className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-fg outline-none cursor-pointer select-none data-[highlighted]:bg-surface-hover"
+                className={cn(
+                  'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm outline-none cursor-pointer select-none',
+                  danger ? 'text-negative data-[highlighted]:bg-negative-bg' : 'text-fg data-[highlighted]:bg-surface-hover',
+                )}
               >
-                {Icon && <Icon className="h-4 w-4 text-fg-muted" aria-hidden="true" />}
+                {Icon && <Icon className={cn('h-4 w-4', !danger && 'text-fg-muted')} aria-hidden="true" />}
                 <span className="truncate">{label}</span>
               </DropdownMenu.Item>
             </Fragment>

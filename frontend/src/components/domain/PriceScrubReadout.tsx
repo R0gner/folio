@@ -4,9 +4,10 @@ import type { InstrumentTransaction, IsoDate, PricePoint } from '@/api/types';
 import type { PriceMarker } from '@/components/charts/priceAxis';
 import { MARKER_STYLES } from '@/components/charts/priceMarkers';
 import { usePriceScrub, type PriceScrubStore } from '@/components/charts/priceScrub';
+import { PERCENT_TEXT } from '@/components/domain/PriceChange';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { cn } from '@/lib/cn';
-import { formatCurrency, formatDate, formatPercent, formatPrice, formatShares, formatTime, type DisplayLocale } from '@/lib/format';
+import { formatCurrency, formatDate, formatPercent, formatPrice, formatShares, formatTime, percentSign, type DisplayLocale } from '@/lib/format';
 import { changeSince, priceChange } from '@/lib/priceChange';
 import { shareCountText } from '@/lib/shareCount';
 
@@ -49,7 +50,7 @@ export function PriceHeadline({
   const date = scrub ? scrub.date : latestPriceDate;
   const { start, pct } =
     previousClose === undefined ? priceChange(prices, price) : { start: undefined, pct: changeSince(previousClose, price) };
-  const tone = pct === null ? '' : pct > 0 ? 'text-positive' : pct < 0 ? 'text-negative' : 'text-fg-muted';
+  const tone = PERCENT_TEXT[percentSign(pct)];
   const priceText = price === null ? '–' : formatPrice(price, currency, locale);
   const change = pct !== null && (
     <span className={tone} title={start ? t('priceChange.since', { date: formatDate(start.date, locale) }) : undefined}>

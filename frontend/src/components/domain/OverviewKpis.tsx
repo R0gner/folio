@@ -91,6 +91,7 @@ export function OverviewKpis() {
           <div className="mt-1.5 flex flex-col items-center gap-1.5">
             <Skeleton className="h-9 w-40" />
             <Skeleton className="h-3.5 w-24" />
+            <Skeleton className="h-3.5 w-28" />
           </div>
         ) : (
           <>
@@ -98,6 +99,11 @@ export function OverviewKpis() {
               {report ? kpiFigure('totalValue', { report, locale, t }).value : '—'}
             </div>
             {report && <DayChangeLine report={report} view={view} />}
+            {report && (
+              <div className="mt-0.5 text-xs text-fg-muted tabular-nums">
+                {t('overview.invested')} {kpiFigure('investedCapital', { report, locale, t }).value}
+              </div>
+            )}
           </>
         )}
       </div>

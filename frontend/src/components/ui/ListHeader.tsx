@@ -14,6 +14,8 @@ import { cn } from '@/lib/cn';
 export interface SortOption<T extends string> {
   value: T;
   label: string;
+  /** The list's own order: has no direction to flip. */
+  plain?: boolean;
 }
 
 export interface ListHeaderProps<F extends string> {
@@ -132,7 +134,7 @@ export function ListHeader<F extends string>({
               className="md:hidden inline-flex items-center gap-1 h-11 px-2 rounded-lg text-sm font-medium text-fg hover:bg-surface-hover cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
             >
               <span className="truncate max-w-[140px]">{activeSort.label}</span>
-              {sort.state.sortDir === 'desc' ? (
+              {activeSort.plain ? null : sort.state.sortDir === 'desc' ? (
                 <ArrowDown className="h-4 w-4 text-accent shrink-0" aria-hidden="true" />
               ) : (
                 <ArrowUp className="h-4 w-4 text-accent shrink-0" aria-hidden="true" />
@@ -216,14 +218,14 @@ export function ListHeader<F extends string>({
                   selected={active}
                   onSelect={() => {
                     // Tapping the active field flips the direction; another field starts in its default.
-                    if (active) sort.state.toggleDir();
+                    if (active && !opt.plain) sort.state.toggleDir();
                     else {
                       sort.state.setSortField(opt.value);
                       setSortOpen(false);
                     }
                   }}
                   marker={
-                    sort.state.sortDir === 'desc' ? (
+                    opt.plain ? undefined : sort.state.sortDir === 'desc' ? (
                       <ArrowDown className="h-5 w-5 text-accent" aria-label={t('list.descending')} />
                     ) : (
                       <ArrowUp className="h-5 w-5 text-accent" aria-label={t('list.ascending')} />

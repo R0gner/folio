@@ -152,6 +152,15 @@ export function formatPercent(
 }
 
 /**
+ * Sign of a ratio as `formatPercent` shows it: 0 when it rounds to "0.00%". Colours follow this, not the raw
+ * value, so a shown zero is never green or red.
+ */
+export function percentSign(ratio: number | null | undefined, fractionDigits = 2): -1 | 0 | 1 {
+  if (!ratio || Math.abs(ratio) < 0.5 / 10 ** (fractionDigits + 2)) return 0;
+  return ratio > 0 ? 1 : -1;
+}
+
+/**
  * Format an annualized ratio (IRR, annualized TTWROR; e.g. 0.125 -> +12.50%) while clamping extreme
  * short-duration annualized spikes (>= +10,000% or <= -10,000%) so table columns
  * never blow out horizontally. Pass the un-clamped `formatPercent` in `title` on hover.

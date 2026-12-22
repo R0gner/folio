@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 import type { InstrumentDetailResponse } from '@/api/types';
-import { formatPercent, formatPrice, formatPriceAxis } from '@/lib/format';
+import { formatPercent, formatPrice, formatPriceAxis, percentSign } from '@/lib/format';
 import { priceChange } from '@/lib/priceChange';
 import type { ShareModel } from '@/lib/shareImage/model';
 import { shareLineOption, WIDE_CHART } from './shareCharts';
@@ -14,7 +14,7 @@ export function securityShareModel({ security, prices }: InstrumentDetailRespons
     title: security.name,
     subtitle,
     figures: [
-      { label: t('share.priceChange'), trend: pct ? (pct > 0 ? 'positive' : 'negative') : 'neutral', text: (locale) => formatPercent(pct, locale, { isRatio: true, signed: true }) },
+      { label: t('share.priceChange'), trend: ({ [-1]: 'negative', 0: 'neutral', 1: 'positive' } as const)[percentSign(pct)], text: (locale) => formatPercent(pct, locale, { isRatio: true, signed: true }) },
       { label: t('holdings.price'), text: (locale) => formatPrice(price, security.currency, locale) },
       ...(security.isin ? [{ label: 'ISIN', text: () => security.isin ?? '' }] : []),
     ],

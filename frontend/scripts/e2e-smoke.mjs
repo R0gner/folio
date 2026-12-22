@@ -104,6 +104,8 @@ async function checkOverlayHistory(page, route, problems) {
   const dialog = (name) => page.getByRole('dialog', { name, exact: true });
   const gone = (locator) => locator.waitFor({ state: 'detached', timeout });
   const expectPosition = async (before, how) => {
+    // The scroll position comes back once the list is loaded again.
+    await page.waitForFunction((y) => Math.round(scrollY) === y, before.y, { timeout }).catch(() => {});
     // folio-allow fixed-wait: a wrong second history step arrives late and has no signal to wait for
     await page.waitForTimeout(200);
     const after = await position();
@@ -294,6 +296,60 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
         );
       }
     }
+    // A name is cut only where its column ends, never at a width of its own.
+    const capped = await page.evaluate(() =>
+      [...document.querySelectorAll('#folio-main td.max-w-0 *')].filter((el) => getComputedStyle(el).maxWidth.endsWith('px')).length,
+    );
+    if (capped) problems.push(`${capped} element(s) with a fixed maximum width in the name column`);
+    // The placeholder says what can be searched for, so it has to fit.
+    const cutPlaceholders = await page.locator('#folio-main input[type="search"]:visible').evaluateAll((inputs) =>
+      inputs
+        .filter((input) => {
+          const style = getComputedStyle(input);
+          const text = document.createElement('canvas').getContext('2d');
+          text.font = style.font;
+          return text.measureText(input.placeholder).width > input.offsetWidth - 2 - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) + 1;
+        })
+        .map((input) => input.placeholder),
+    );
+    if (cutPlaceholders.length) problems.push(`search placeholder cut off: ${cutPlaceholders.join(', ')}`);
+    // Phones: a list that sorts by its column heads on wider screens has a sort control, and renaming keeps the row.
+    if (phone && theme === 'dark' && route === '/watchlists' && !READ_ONLY) {
+      try {
+        const rows = page.locator('#folio-main [role="link"]:visible');
+        if ((await rows.count()) > 1) {
+          await page.getByRole('button', { name: /^Sort: Own order/ }).click({ timeout: 3000 });
+          await page.getByRole('dialog', { name: 'Sort' }).getByText('Security', { exact: true }).click({ timeout: 3000 });
+          await page.getByRole('button', { name: /^Sort: Security/ }).waitFor({ timeout: 3000 });
+          const names = await rows.locator('.sr-only').allInnerTexts();
+          if (names.join() !== [...names].sort((a, b) => a.localeCompare(b)).join()) problems.push(`not sorted by name: ${names.join(', ')}`);
+          await page.getByRole('button', { name: 'More', exact: true }).click({ timeout: 3000 });
+          await page.locator('[data-action="rename"]').click({ timeout: 3000 });
+          const field = page.getByRole('textbox', { name: 'Name', exact: true });
+          await waitUntil(() => field.evaluate((el) => el === document.activeElement), { timeout: 3000, interval: 50, label: 'the focus in the name field' });
+          await page.keyboard.press('Escape');
+          await field.waitFor({ state: 'detached', timeout: 3000 });
+        }
+      } catch (e) {
+        problems.push(`watchlist on a phone failed: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    // Phones: down to the deepest category the open level stays readable in the breadcrumb.
+    if (phone && theme === 'dark' && route === '/taxonomies') {
+      const open = page.getByRole('navigation', { name: 'Breadcrumb' }).locator(':scope > span:last-child > span:last-child');
+      const deeper = page.locator('#folio-main ul button:has(svg.lucide-chevron-right)').first();
+      for (let level = 1; level < 8 && (await deeper.count()) && new URL(page.url()).pathname === route; level += 1) {
+        const before = (await open.count()) ? await open.innerText() : '';
+        await deeper.click({ timeout: 3000 });
+        const moved = await waitUntil(async () => new URL(page.url()).pathname !== route || ((await open.count()) && (await open.innerText()) !== before), { timeout: 1500, interval: 50, label: 'the next level' }).then(() => true, () => false);
+        if (!moved || new URL(page.url()).pathname !== route) break;
+        const cut = await open.evaluate((el) => el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().right > innerWidth);
+        if (cut) problems.push(`breadcrumb: level ${level} "${await open.innerText()}" is cut off`);
+      }
+      await settle('[aria-busy="true"]');
+      await page.goto(baseUrl + route, { waitUntil: 'load' });
+      await settle('[aria-busy="true"]');
+    }
     // Desktop: once the page title has scrolled under the top bar, the bar shows it (overview and detail pages alike).
     if (!phone && route !== '/dev/components') {
       // A master/detail page may hand over its open pane's title instead of the page title.
@@ -305,7 +361,10 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
           const spacer = Object.assign(document.createElement('div'), { id: 'e2e-spacer' });
           spacer.style.height = '200vh';
           document.querySelector('#folio-main')?.append(spacer);
-          window.scrollTo(0, document.documentElement.scrollHeight);
+          // To the point where only the empty bottom of the title's line is left below the 56 px bar; beside an
+          // open pane with a title of its own, to the end.
+          const headings = [...document.querySelectorAll('#folio-main [data-page-title]')].filter((el) => el.getClientRects().length);
+          window.scrollTo(0, headings.length > 1 ? document.documentElement.scrollHeight : scrollY + headings[0].getBoundingClientRect().bottom - 59);
         });
         // The top bar picks the title up through IntersectionObserver once the large title scrolls out.
         await page
@@ -1080,6 +1139,8 @@ async function checkTabletShell(browser, baseUrl, fileId, navRoutes) {
           .map((el) => `${el.className || 'page'} by ${el.scrollWidth - el.clientWidth}px`),
       );
       if (wide.length) problems.push(`scrolls sideways: ${wide.join(', ')}`);
+      const bare = await page.locator('tr[role="link"]').evaluateAll((rows) => rows.filter((row) => !row.closest('table.table-fixed') && !row.querySelector('.lucide-chevron-right')).length);
+      if (bare) problems.push(`${bare} row(s) that open a page have no chevron`);
       if (route === '/') {
         const expand = page.getByRole('button', { name: 'Fullscreen chart' });
         if (await expand.count()) {

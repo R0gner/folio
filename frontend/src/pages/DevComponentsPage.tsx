@@ -1335,6 +1335,7 @@ function PatternsTab({
           defs={GALLERY_DEFS}
           columnIds={galleryColumns}
           sortKey="folio.gallery.configurable"
+          summary="4 rows"
           getRowKey={(r) => r.id}
           rowType="display"
           compact

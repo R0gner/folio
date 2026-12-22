@@ -25,6 +25,7 @@ import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useOverviewQuery, usePerformanceQuery } from '@/hooks/useQueries';
 import { MAX_BENCHMARKS } from '@/lib/benchmarks';
 import { cn } from '@/lib/cn';
+import { hasPerformance } from '@/lib/performance';
 import { shareSubtitle } from '@/lib/shareImage/subtitle';
 
 /** Performance chart with its mode switch and timeframe bar: on the page and, the same, full screen. */
@@ -52,7 +53,7 @@ export function PerformancePanel() {
   const performance = day.active ? undefined : performanceQuery.data;
   const shareModel = useMemo(
     () =>
-      report && performance && performance.series.length > 0
+      report && performance && hasPerformance(performance.series)
         ? overviewShareModel(
             {
               report,
@@ -130,7 +131,7 @@ export function PerformancePanel() {
           <div className="px-2.5 py-2 md:px-0">
             <Skeleton className="h-[240px] w-full" />
           </div>
-        ) : performanceQuery.data && performanceQuery.data.series.length > 0 ? (
+        ) : performanceQuery.data && hasPerformance(performanceQuery.data.series) ? (
           <PerformanceChart
             series={performanceQuery.data.series}
             cashflows={performanceQuery.data.cashflows}

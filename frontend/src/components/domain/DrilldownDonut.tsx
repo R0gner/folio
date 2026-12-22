@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -138,6 +138,12 @@ export function DrilldownDonut({
   }, [taxonomy.categories, path]);
 
   const activeCategory = trail.length > 0 ? trail[trail.length - 1] : null;
+  const trailRef = useRef<HTMLElement>(null);
+  const [trailCut, setTrailCut] = useState(false);
+  useLayoutEffect(() => {
+    const el = trailRef.current;
+    if (el) el.scrollLeft = el.scrollWidth;
+  }, [trail]);
 
   const entries: DrilldownEntry[] = useMemo(() => {
     if (!activeCategory) {
@@ -256,19 +262,25 @@ export function DrilldownDonut({
       <CardHeader className="h-12 md:h-15 py-0 md:pt-3 md:pb-0 flex-nowrap items-center">
         <div className="h-8 flex items-center min-w-0 flex-1 overflow-hidden">
           {trail.length > 0 ? (
+            // A deep path scrolls sideways and starts at its end, so the open level can always be read.
             <nav
+              ref={trailRef}
               aria-label={t('taxonomies.breadcrumb')}
-              className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden text-sm tracking-tight"
+              onScroll={(e) => setTrailCut(e.currentTarget.scrollLeft > 0)}
+              className={cn(
+                'flex items-center gap-1.5 min-w-0 flex-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] text-sm tracking-tight',
+                trailCut && 'mask-l-from-[calc(100%-1.5rem)]',
+              )}
             >
               <button
                 type="button"
                 onClick={() => setPath([])}
-                className="font-semibold text-fg-muted hover:text-accent hover:underline underline-offset-4 transition-colors cursor-pointer truncate shrink"
+                className="font-semibold text-fg-muted hover:text-accent hover:underline underline-offset-4 transition-colors cursor-pointer truncate shrink-0 max-w-full"
               >
                 {rootTitle || taxonomy.name}
               </button>
               {trail.map((cat, idx) => (
-                <span key={cat.id} className="inline-flex items-center gap-1.5 min-w-0">
+                <span key={cat.id} className="inline-flex items-center gap-1.5 shrink-0 max-w-full">
                   <span className="text-fg-subtle shrink-0" aria-hidden="true">
                     ›
                   </span>
@@ -291,7 +303,7 @@ export function DrilldownDonut({
           )}
         </div>
 
-        {headerRight && <div className="shrink-0">{headerRight}</div>}
+        {headerRight && <div className="flex max-w-[60%] shrink-0 justify-end">{headerRight}</div>}
       </CardHeader>
 
       <CardContent className={fill ? 'flex-1 min-h-0 flex flex-col gap-3 pb-0 md:pb-0' : 'space-y-3'}>

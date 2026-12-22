@@ -55,8 +55,9 @@ export function EmptyState({
       <div className="flex h-11 w-11 items-center justify-center rounded-full bg-surface-hover text-fg-subtle mb-3">
         <Inbox className="h-5 w-5" />
       </div>
-      <p className="text-sm font-medium text-fg">{title}</p>
-      {description && <p className="text-xs text-fg-muted mt-1 max-w-sm">{description}</p>}
+      {/* The title may repeat what was searched for, of any length and without a space. */}
+      <p className="max-w-full text-sm font-medium text-fg wrap-anywhere">{title}</p>
+      {description && <p className="text-xs text-fg-muted mt-1 max-w-sm wrap-anywhere">{description}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );

@@ -3,7 +3,7 @@ import type { OverviewResponse, PerformanceSeriesPoint } from '@/api/types';
 import type { ChartBenchmark } from '@/components/charts/PerformanceChart';
 import type { BenchmarkChip } from '@/components/domain/BenchmarkChips';
 import { getChartThemeTokens } from '@/components/charts/chartTheme';
-import { areAmountsHidden, formatCompactAxis, formatDate, formatPercent, formatPercentAxis, type DisplayLocale } from '@/lib/format';
+import { areAmountsHidden, formatCompactAxis, formatDate, formatPercent, formatPercentAxis, percentSign, type DisplayLocale } from '@/lib/format';
 import { kpiFigure, type KpiMetric } from '@/lib/kpiMetrics';
 import type { ShareFigure, ShareModel, ShareRow } from '@/lib/shareImage/model';
 import { WIDE_CHART, shareLineOption } from './shareCharts';
@@ -44,7 +44,7 @@ export function overviewShareModel({ report, series, mode, subtitle, comparison 
     id,
     name,
     color,
-    cells: [{ tone: value ? (value > 0 ? 'positive' : 'negative') : 'strong', text: (locale) => formatPercent(value, locale, { isRatio: true, signed: true }) }],
+    cells: [{ tone: ({ [-1]: 'negative', 0: 'strong', 1: 'positive' } as const)[percentSign(value)], text: (locale) => formatPercent(value, locale, { isRatio: true, signed: true }) }],
   });
   return {
     title: t('overview.performanceChart'),

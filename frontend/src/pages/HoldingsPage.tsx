@@ -270,7 +270,7 @@ export function HoldingsPage() {
           row.kind === 'group' ? (
             <GroupName row={row} foldable={!query} />
           ) : row.kind === 'cash' ? (
-            <div className={cn('min-w-0 max-w-[280px] flex items-center gap-2', row.category && MEMBER_INDENT)}>
+            <div className={cn('min-w-0 flex items-center gap-2', row.category && MEMBER_INDENT)}>
               <Wallet className="h-4 w-4 shrink-0 text-fg-muted" aria-hidden="true" />
               <div className="min-w-0">
                 <div className="font-medium text-fg truncate">{row.item.name}</div>
@@ -281,7 +281,7 @@ export function HoldingsPage() {
               </div>
             </div>
           ) : (
-            <div className={cn('min-w-0 max-w-[320px]', row.category && MEMBER_INDENT)}>
+            <div className={cn('min-w-0', row.category && MEMBER_INDENT)}>
               <div className="flex items-center gap-1.5 min-w-0">
                 <span className="font-medium text-fg truncate">{row.item.name}</span>
                 <PositionMarkers item={row.item} />
@@ -378,15 +378,9 @@ export function HoldingsPage() {
         align: 'right',
         sortKey: 'weight',
         cell: (row) => (
-          <div className="inline-flex items-center justify-end gap-1.5">
-            <span className={cn('tabular-nums', row.kind === 'group' ? 'font-semibold text-fg' : 'text-fg-muted')}>
-              {formatPercent((row.kind === 'group' ? row.group : row.item).weight, locale, { isRatio: true, fractionDigits: 1 })}
-            </span>
-            <ChevronRight
-              className={cn('h-4 w-4 text-fg-subtle shrink-0', row.kind === 'group' && 'invisible')}
-              aria-hidden="true"
-            />
-          </div>
+          <span className={cn('tabular-nums', row.kind === 'group' ? 'font-semibold text-fg' : 'text-fg-muted')}>
+            {formatPercent((row.kind === 'group' ? row.group : row.item).weight, locale, { isRatio: true, fractionDigits: 1 })}
+          </span>
         ),
       },
     ],

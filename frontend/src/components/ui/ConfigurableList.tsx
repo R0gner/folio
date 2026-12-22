@@ -1,8 +1,12 @@
 import { useMemo, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { DataTableColumn } from '@/components/ui/DataTable';
+import { ListHeader } from '@/components/ui/ListHeader';
 import { PagedList, type PagedListProps } from '@/components/ui/PagedList';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import type { SortDir } from '@/hooks/useSort';
+import { FROM_TABLET } from '@/lib/breakpoints';
 
 /** One column a user can show, hide and move (see `ColumnsEditor`). */
 export interface ColumnDef<T> {
@@ -39,6 +43,9 @@ interface SortChoice {
   dir: SortDir;
 }
 
+const OWN_ORDER = '';
+const firstDir = (by: string): SortDir => (by === 'name' ? 'asc' : 'desc');
+
 const isSortChoice = (v: unknown): boolean => {
   const s = v as SortChoice | null;
   return s === null || (typeof s?.by === 'string' && (s.dir === 'asc' || s.dir === 'desc'));
@@ -47,7 +54,8 @@ const isSortChoice = (v: unknown): boolean => {
 /**
  * `PagedList` whose value columns the user picks and orders (`columnIds`, from a `ColumnsEditor`). The
  * name column stays first. Column heads sort: a click sorts (numbers largest first, text A–Z), the next
- * one flips, the third returns to the list's own order. Phones show the first two columns on the card.
+ * one flips, the third returns to the list's own order. Phones show the first two columns on the card and
+ * sort through a `ListHeader` with `summary` on its left.
  */
 export function ConfigurableList<T>({
   rows,
@@ -55,6 +63,7 @@ export function ConfigurableList<T>({
   defs,
   columnIds,
   sortKey,
+  summary,
   ...list
 }: ListProps<T> & {
   rows: readonly T[];
@@ -63,7 +72,11 @@ export function ConfigurableList<T>({
   columnIds: readonly string[];
   /** Keeps the sort for the session under this key. */
   sortKey: string;
+  /** The row count, left in the phone's list header. */
+  summary: ReactNode;
 }) {
+  const { t } = useTranslation();
+  const fromTablet = useMediaQuery(FROM_TABLET);
   const [sort, setSort] = usePersistentState<SortChoice | null>(sortKey, null, { isValid: isSortChoice });
   const shown = useMemo(
     () => columnIds.map((id) => defs.find((d) => d.id === id)).filter((d): d is ColumnDef<T> => Boolean(d)),
@@ -102,27 +115,51 @@ export function ConfigurableList<T>({
 
   const onSort = (key: string) =>
     setSort((s) => {
-      const first: SortDir = key === 'name' ? 'asc' : 'desc';
+      const first = firstDir(key);
       if (s?.by !== key) return { by: key, dir: first };
       return s.dir === first ? { by: key, dir: first === 'asc' ? 'desc' : 'asc' } : null;
     });
 
+  // The list's own order is a choice like any other here; a column that is hidden now sorts nothing.
+  const phoneOptions = [
+    { value: OWN_ORDER, label: t('list.ownOrder'), plain: true },
+    { value: 'name', label: fixed.header },
+    ...shown.filter((d) => d.sortValue).map((d) => ({ value: d.id, label: d.label })),
+  ];
+  const phoneSort = {
+    sortBy: phoneOptions.some((o) => o.value === sort?.by) && sort ? sort.by : OWN_ORDER,
+    sortDir: sort?.dir ?? 'desc',
+    onSort,
+    setSortField: (by: string) => setSort(by === OWN_ORDER ? null : { by, dir: firstDir(by) }),
+    toggleDir: () => setSort((s) => s && { ...s, dir: s.dir === 'desc' ? 'asc' : 'desc' }),
+  };
+
   const [primary, secondary] = shown;
   return (
-    <PagedList
-      {...list}
-      rows={sorted}
-      columns={columns}
-      sort={{ sortBy: sort?.by ?? '', sortDir: sort?.dir ?? 'desc', onSort }}
-      renderMobileRow={(row) => ({
-        main: fixed.mobile(row),
-        aside: primary && (
-          <>
-            <div className="text-sm font-semibold tabular-nums text-fg">{primary.compact(row)}</div>
-            {secondary && <div className="text-[11px] tabular-nums">{secondary.compact(row)}</div>}
-          </>
-        ),
-      })}
-    />
+    <>
+      {!fromTablet && rows.length > 0 && (
+        <ListHeader
+          className="border-t"
+          summary={summary}
+          sort={rows.length > 1 ? { state: phoneSort, options: phoneOptions } : undefined}
+        />
+      )}
+      <PagedList
+        {...list}
+        borderedTop={fromTablet && list.borderedTop}
+        rows={sorted}
+        columns={columns}
+        sort={{ sortBy: sort?.by ?? '', sortDir: sort?.dir ?? 'desc', onSort }}
+        renderMobileRow={(row) => ({
+          main: fixed.mobile(row),
+          aside: primary && (
+            <>
+              <div className="text-sm font-semibold tabular-nums text-fg">{primary.compact(row)}</div>
+              {secondary && <div className="text-[11px] tabular-nums">{secondary.compact(row)}</div>}
+            </>
+          ),
+        })}
+      />
+    </>
   );
 }

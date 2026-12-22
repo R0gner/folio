@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Check, ChevronRight, Landmark, Layers, Plus, Trash2, X } from 'lucide-react';
+import { Check, Landmark, Layers, Plus, Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Change, StructureAssignment, StructureCategory, StructureTaxonomy } from '@/api/types';
 import { EditorPane, MaskLayout, NoteField } from '@/components/maintenance/MaskLayout';
@@ -529,13 +529,6 @@ function TaxonomiesOverview({
                   align: 'right',
                   cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
                   cell: (r) => r.assignedCount,
-                },
-                {
-                  id: 'open',
-                  header: '',
-                  align: 'right',
-                  cellClassName: 'w-7 !px-1',
-                  cell: () => <ChevronRight className="h-4 w-4 text-fg-subtle inline-block" aria-hidden="true" />,
                 },
               ]}
               renderMobileRow={(r) => ({
