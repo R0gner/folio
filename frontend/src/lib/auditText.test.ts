@@ -130,3 +130,10 @@ test('ids and machine values read as the rest of the UI names them', async () =>
   expect(valueLine({ field: 'parent', from: 'Tech', to: '' }, t)).toBe('Übergeordnet: Tech → oberste Ebene');
   expect(valueLine({ field: 'amount', from: null, to: '1000.5 EUR' }, t, 'de')).toBe('Betrag: 1.000,5 EUR');
 });
+
+test('valueLine hides amounts and share counts in privacy mode, not percentages and dates', async () => {
+  const t = await translator('de');
+  expect(valueLine({ field: 'amount', from: '1234.5 EUR', to: '99 EUR' }, t, 'de-x-private')).toBe('Betrag: ••• EUR → ••• EUR');
+  expect(valueLine({ field: 'shares', from: null, to: '12.5' }, t, 'de-x-private')).toBe('Stück: •••');
+  expect(valueLine({ field: 'weight', from: '40.0 %', to: '12.5 %' }, t, 'de-x-private')).toBe('Gewichtung: 40 % → 12,5 %');
+});

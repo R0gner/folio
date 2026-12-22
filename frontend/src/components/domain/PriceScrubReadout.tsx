@@ -6,7 +6,8 @@ import type { MappedTrade } from '@/components/charts/priceAxis';
 import { usePriceScrub, type PriceScrubStore } from '@/components/charts/priceScrub';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { cn } from '@/lib/cn';
-import { formatDate, formatPercent, formatPrice, formatShares, type SupportedLocale } from '@/lib/format';
+import { formatDate, formatPercent, formatPrice, formatShares, type DisplayLocale } from '@/lib/format';
+import { shareCountText } from '@/lib/shareCount';
 
 /**
  * Price headline above the price chart: the latest price, or the scrubbed day's close while scrubbing.
@@ -82,7 +83,7 @@ export function PriceHeadline({
 }
 
 /** Compact (preview): price rounded to cents, shares to two decimals, so a line never wraps. */
-function tradeDetail(list: MappedTrade[], currency: string | null, locale: SupportedLocale, t: ReturnType<typeof useTranslation>['t']) {
+function tradeDetail(list: MappedTrade[], currency: string | null, locale: DisplayLocale, t: ReturnType<typeof useTranslation>['t']) {
   if (list.length === 1) {
     const tx: InstrumentTransaction = list[0].tx;
     const price = tx.grossPricePerShare
@@ -94,7 +95,7 @@ function tradeDetail(list: MappedTrade[], currency: string | null, locale: Suppo
     return shares && price ? `${shares} × ${price}` : shares || price;
   }
   const total = list.reduce((sum, tr) => sum + (tr.tx.shares ?? 0), 0);
-  return total > 0 ? t('instrument.shareCount', { count: total, shares: formatShares(total, locale, 2) }) : '';
+  return total > 0 ? shareCountText(total, t, locale, { maxDecimals: 2 }) : '';
 }
 
 /**

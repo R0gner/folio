@@ -65,13 +65,13 @@ function AssignmentForm({
   initial: Row[];
 }) {
   const { t } = useTranslation();
-  const { locale, selectedFileId } = usePortfolio();
+  const { locale, language, selectedFileId } = usePortfolio();
   const mutation = useDataChangesMutation();
   const writeLock = useWriteLockReason();
   // Unsaved shares survive tab and security switches and reloads like every mask draft (#522).
   const stored = useMemo(() => ({ rows: JSON.stringify(initial) }), [initial]);
   const draftPrefix = `folio.draft.${selectedFileId}.assign.${taxonomy.id}.${uuid}.`;
-  const draft = useDraft(`${draftPrefix}${locale}`, stored, { clearPrefix: draftPrefix });
+  const draft = useDraft(`${draftPrefix}${language}`, stored, { clearPrefix: draftPrefix });
   const rows = JSON.parse(draft.values.rows) as Row[];
   const setRows = (next: Row[] | ((rs: Row[]) => Row[])) => draft.set('rows', JSON.stringify(typeof next === 'function' ? next(rows) : next));
   const weights = rows.map((r) => fromPercent(r.weight, locale));

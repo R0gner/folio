@@ -1,6 +1,6 @@
 import type { IsoDate, OverviewResponse } from '@/api/types';
 import { isoDateDayNumber, todayIsoDate } from '@/lib/dates';
-import { formatCurrency, formatDate, formatPercent, formatWeekday, type SupportedLocale } from '@/lib/format';
+import { formatCurrency, formatDate, formatPercent, formatWeekday, type DisplayLocale } from '@/lib/format';
 
 /** Beyond this many days back a weekday name would be ambiguous. */
 const WEEKDAY_LIMIT = 6;
@@ -12,7 +12,7 @@ const WEEKDAY_LIMIT = 6;
 export function dayChangeText(
   kpis: Pick<OverviewResponse['kpis'], 'dayChange' | 'dayChangePct' | 'dayChangeDate'> | undefined,
   currency: string,
-  locale: SupportedLocale,
+  locale: DisplayLocale,
   today: IsoDate = todayIsoDate(),
 ): string | undefined {
   if (!kpis?.dayChangeDate) return undefined;

@@ -73,7 +73,11 @@
     "reset": "Zurücksetzen",
     "categoriesMore": "{{first}} +{{count}}",
     "more": "Mehr",
-    "pageActions": "Aktionen"
+    "pageActions": "Aktionen",
+    "hideAmounts": "Beträge ausblenden",
+    "showAmounts": "Beträge anzeigen",
+    "amountsHidden": "Beträge sind ausgeblendet",
+    "amountsHiddenHint": "Zum Bearbeiten müssen Beträge und Stückzahlen sichtbar sein."
   },
   "timeframes": {
     "1M": "1M",

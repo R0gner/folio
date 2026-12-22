@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 import type { IsoDate, PortfolioFileSummary, ReportingPeriod, TaxonomyDetail, Timeframe, TimeframeKey } from '@/api/types';
 import { timeframeStart, todayIsoDate } from '@/lib/dates';
-import type { SupportedLocale } from '@/lib/format';
+import type { DisplayLocale, SupportedLocale } from '@/lib/format';
 
 export type ThemeMode = 'dark' | 'light';
 
@@ -72,7 +72,13 @@ export interface PortfolioContextValue {
   setScrolledSectionTitle: (title: string | null) => void;
   theme: ThemeMode;
   toggleTheme: () => void;
-  locale: SupportedLocale;
+  /** The UI language, for everything but formatting: typed numbers, draft keys, requests. */
+  language: SupportedLocale;
+  /** For the formatters of `lib/format`: the language, and whether amounts are hidden. */
+  locale: DisplayLocale;
+  /** Privacy mode: amounts and share counts show as dots on this device. */
+  amountsHidden: boolean;
+  setAmountsHidden: (hidden: boolean) => void;
   setLocale: (lang: SupportedLocale) => void;
 }
 

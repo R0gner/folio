@@ -58,3 +58,8 @@ jobs:
         env:
           CHROME_BIN: /usr/bin/google-chrome
         run: ./verify e2e --read-only --only /data --scenario multi-currency,plans
+
+      - name: E2E privacy mode (no amount leaks while hidden)
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+        run: ./verify e2e --privacy

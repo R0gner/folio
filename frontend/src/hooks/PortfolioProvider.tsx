@@ -14,8 +14,8 @@ import {
 } from '@/hooks/usePortfolioContext';
 import { setAppLanguage } from '@/i18n';
 import { isIsoDate } from '@/lib/dates';
-import type { SupportedLocale } from '@/lib/format';
 import { filterValue } from '@/lib/dashboards';
+import { displayLocale, type SupportedLocale } from '@/lib/format';
 
 const THEME_STORAGE_KEY = 'folio.theme';
 const FILE_STORAGE_KEY = 'folio.fileId';
@@ -110,7 +110,13 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   const [largeTitleInView, setLargeTitleInView] = useState<boolean | null>(null);
   const [scrolledSectionTitle, setScrolledSectionTitle] = useState<string | null>(null);
 
-  const locale: SupportedLocale = i18n.language.startsWith('de') ? 'de' : 'en';
+  const language: SupportedLocale = i18n.language.startsWith('de') ? 'de' : 'en';
+  // Read before the first render, so a reload in front of others never shows an amount.
+  const [amountsHidden, setAmountsHidden] = usePersistentState('folio.amounts-hidden', false, {
+    storage: 'local',
+    isValid: (v) => typeof v === 'boolean',
+  });
+  const locale = displayLocale(language, amountsHidden);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -202,12 +208,12 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
         }
         return null;
       }
-      const sorted = [...remainingFiles].sort((a, b) => a.name.localeCompare(b.name, locale));
+      const sorted = [...remainingFiles].sort((a, b) => a.name.localeCompare(b.name, language));
       const nextActive = sorted[0];
       setSelectedFileId(nextActive.id);
       return nextActive;
     },
-    [activeFileId, selectedFileId, locale, setCurrencyByFile, setSelectedFileId],
+    [activeFileId, selectedFileId, language, setCurrencyByFile, setSelectedFileId],
   );
 
   const selectedTaxonomyId = useMemo(() => {
@@ -314,7 +320,10 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       setScrolledSectionTitle,
       theme,
       toggleTheme,
+      language,
       locale,
+      amountsHidden,
+      setAmountsHidden,
       setLocale,
     }),
     [
@@ -341,7 +350,10 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       scrolledSectionTitle,
       theme,
       toggleTheme,
+      language,
       locale,
+      amountsHidden,
+      setAmountsHidden,
       setLocale,
     ],
   );

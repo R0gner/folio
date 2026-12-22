@@ -6,6 +6,7 @@
  *
  *   npm run e2e                                 # launches a disposable Folio on a fixtures scenario
  *   npm run e2e -- --url http://127.0.0.1:8931  # or checks a running instance (read-only)
+ *   ./verify e2e --privacy                      # no amount leaks while amounts are hidden (e2e-privacy.mjs)
  *   npm run e2e -- --only /settings --write-allowlist
  *   npm run e2e -- --scenario multi-currency,unicode,empty --all-files   # every loaded file (nightly)
  *
@@ -18,7 +19,6 @@
  * --write-allowlist records the current violations (adds to the list; with --all-files it also drops
  * entries no scenario needs); review the diff.
  */
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,6 +26,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { chromium } from 'playwright-core';
 import { BREAKPOINT_REM } from '../src/lib/breakpoints.ts';
 import { BAYER, SILENT, WITHOUT_CURRENCY, mockSearch } from './search-fixtures.mjs';
+import { api, createDashboard, detailIds, executablePath, launch, navRoutes, routes, settler } from './e2e-shared.mjs';
 import { waitUntil } from './wait.mjs';
 
 const args = process.argv.slice(2);
@@ -34,9 +35,7 @@ const arg = (name, fallback) => {
   const i = args.indexOf(name);
   return i !== -1 && args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : fallback;
 };
-const root = fileURLToPath(new URL('../..', import.meta.url));
 const ALLOWLIST = fileURLToPath(new URL('e2e-axe-allowlist.json', import.meta.url));
-const CTRL = path.join(root, '.agents/skills/verify-folio/scripts/control-folio.mjs');
 
 /** Where two panes and the desktop layout start, at the browser's default font size. */
 const DESKTOP_PX = BREAKPOINT_REM.desktop * 16;
@@ -54,45 +53,8 @@ const AXE_DISABLED_RULES = ['meta-viewport'];
 const READ_ONLY = flag('--read-only');
 if (READ_ONLY && process.env.FOLIO_READ_ONLY !== 'true' && !arg('--url')) process.env.FOLIO_READ_ONLY = 'true';
 
-/** Nav routes whose purpose is editing (`editing: true`): their New is a PrimaryAction; filled by `routes()`. */
-const EDITING = [];
-const NAV = [];
-
-/** Nav routes straight from lib/routes.ts (the single source), plus detail views, tabs and the gallery. */
-function routes(ids) {
-  const src = fs.readFileSync(path.join(root, 'frontend/src/lib/routes.ts'), 'utf8');
-  const nav = [...src.matchAll(/\{ to: '([^']+)'/g)].map((m) => m[1]);
-  NAV.push(...nav);
-  EDITING.push(...[...src.matchAll(/\{ to: '([^']+)'[^}\n]*editing: true/g)].map((m) => m[1]));
-  if (nav.length < 5) throw new Error('Could not read NAV_ROUTES from lib/routes.ts');
-  return [
-    ...nav,
-    '/settings?tab=quote-sources',
-    '/settings?tab=rules',
-    // Detail views only where the file has the entity (the `empty` preset has none).
-    ...(ids.account ? [`/accounts/${ids.account}`] : []),
-    ...(ids.depot ? [`/accounts/${ids.depot}`] : []),
-    ...(ids.security ? [`/securities/${ids.security}`, `/securities/${ids.security}?tab=dividends`] : []),
-    // Mask editors (#492): new and existing objects, so a broken or unguarded editor fails here.
-    '/data/transactions/new',
-    '/data/plans/new',
-    '/data/accounts',
-    '/data/accounts/new-account',
-    ...(ids.account ? [`/data/accounts/${ids.account}`] : []),
-    ...(ids.security ? [`/data/securities/${ids.security}`] : []),
-    '/data/securities/new',
-    '/data/securities/manual',
-    ...(ids.file ? [`/data/files/${encodeURIComponent(ids.file)}`] : []),
-    '/data/dashboards/new',
-    ...(ids.dashboard
-      ? [`/dashboards/${ids.dashboard}`, ...['', '/add', '/settings', '/tile/allocation-6'].map((level) => `/data/dashboards/edit/${ids.dashboard}${level}`)]
-      : []),
-    '/data/taxonomies/new',
-    ...(ids.taxonomy ? [`/data/taxonomies/${ids.taxonomy}`] : []),
-    ...(ids.taxonomy && ids.category ? [`/data/taxonomies/${ids.taxonomy}?category=${ids.category}`] : []),
-    '/dev/components',
-  ];
-}
+/** Nav routes whose purpose is editing (`editing: true`): their New is a PrimaryAction. */
+const { nav: NAV, editing: EDITING } = navRoutes();
 
 /** True when a route opens a selected item inside a maintenance mask (single pane below lg). */
 const isMaskDetailRoute = (route) =>
@@ -101,69 +63,6 @@ const isMaskDetailRoute = (route) =>
 
 /** Route with ids replaced, so allowlist entries survive a different seed. */
 const routeKey = (route) => route.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ':uuid').replace(/^\/data\/files\/[^/?]+/, '/data/files/:id');
-
-function launch() {
-  const run = (cmd) => spawnSync('node', [CTRL, ...cmd], { encoding: 'utf8' });
-  const res = run(['launch', '--run-id', `e2e-${process.pid}`, '--scenario', arg('--scenario', 'multi-currency'), ...(arg('--port') ? ['--port', arg('--port')] : [])]);
-  if (res.status !== 0) throw new Error(`control-folio launch failed:\n${res.stderr}${res.stdout}`);
-  const { baseUrl, statePath } = JSON.parse(res.stdout.slice(res.stdout.indexOf('{')));
-  return { baseUrl, stop: () => run(['cleanup', '--state', statePath]) };
-}
-
-async function api(baseUrl, p) {
-  const res = await fetch(`${baseUrl}/api/v1${p}`);
-  if (!res.ok) throw new Error(`${p}: HTTP ${res.status}`);
-  return res.json();
-}
-
-/**
- * A dashboard with one tile of every kind, one of them with a period and filter of its own and one of a type
- * nobody knows. Only on an instance this script started: `--url` promises to read only.
- */
-async function createDashboard(baseUrl, fileId, depot) {
-  const tile = (type, width, extra) => ({ id: `${type}-${width}`, type, width, ...extra });
-  const widgets = [
-    tile('kpi', 3),
-    tile('kpi', 4, { options: { metric: 'ttwror' }, period: 'Y2024', filter: depot }),
-    tile('performance', 8),
-    tile('allocation', 6),
-    tile('holdings', 6),
-    tile('from-the-future', 12),
-  ];
-  const res = await fetch(`${baseUrl}/api/v1/files/${fileId}/dashboards`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ dashboards: [{ name: 'Smoke test', widgets }] }),
-  });
-  if (!res.ok) throw new Error(`creating a dashboard: HTTP ${res.status} ${await res.text()}`);
-  return (await res.json()).dashboards[0].id;
-}
-
-/** First account, depot, held security, and taxonomy category of a file, for the detail routes. */
-async function detailIds(baseUrl, fileId) {
-  const [accounts, holdings, structure] = await Promise.all([
-    api(baseUrl, `/files/${fileId}/accounts`),
-    api(baseUrl, `/files/${fileId}/holdings`),
-    api(baseUrl, `/files/${fileId}/taxonomy-structure`),
-  ]);
-  const tax = structure.taxonomies?.find((t) => t.categories?.length > 0);
-  return {
-    account: accounts.accounts[0]?.uuid,
-    depot: accounts.portfolios[0]?.uuid,
-    security: holdings.holdings[0]?.securityUuid,
-    taxonomy: tax?.id,
-    category: tax?.categories[0]?.id,
-    file: fileId,
-  };
-}
-
-function executablePath() {
-  if (process.env.CHROME_BIN) return process.env.CHROME_BIN;
-  for (const candidate of ['/usr/bin/google-chrome', '/usr/bin/chromium', '/opt/pw-browsers/chromium']) {
-    if (fs.existsSync(candidate)) return candidate;
-  }
-  return undefined;
-}
 
 /** Visits every route in one browser context; returns problems and axe violations per route. */
 /**
@@ -337,20 +236,7 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
   page.on('pageerror', (e) => problems.push(`exception: ${e.message}`));
   page.on('requestfailed', (r) => r.url().includes('/api/') && problems.push(`request failed: ${r.method()} ${r.url()} (${r.failure()?.errorText})`));
   page.on('response', (r) => r.url().includes('/api/') && r.status() >= 400 && problems.push(`HTTP ${r.status()}: ${r.request().method()} ${r.url()}`));
-  // Own idle wait instead of `networkidle` (a fixed 500 ms per page): API requests in flight, then skeletons.
-  let pending = 0;
-  page.on('request', (r) => r.url().includes('/api/') && (pending += 1));
-  for (const done of ['requestfinished', 'requestfailed']) page.on(done, (r) => r.url().includes('/api/') && (pending -= 1));
-  const settle = async (busySelector) => {
-    let quiet = 0;
-    await waitUntil(
-      async () => {
-        quiet = pending === 0 && !(busySelector && (await page.locator(busySelector).count())) ? quiet + 1 : 0;
-        return quiet >= 3;
-      },
-      { timeout: 10_000, interval: 50, label: 'the page to settle' },
-    ).catch(() => {});
-  };
+  const settle = settler(page);
 
   const results = [];
   for (const route of routeList) {
@@ -815,22 +701,13 @@ async function checkMaskDetailHeaders(browser, baseUrl, fileId, maskRoutes) {
     const page = await context.newPage();
     let problems = [];
     page.on('pageerror', (e) => problems.push(`exception: ${e.message}`));
-    let pending = 0;
-    page.on('request', (r) => r.url().includes('/api/') && (pending += 1));
-    for (const done of ['requestfinished', 'requestfailed']) page.on(done, (r) => r.url().includes('/api/') && (pending -= 1));
+    const settle = settler(page);
     for (const route of maskRoutes) {
       problems = [];
       await page.goto(baseUrl + route, { waitUntil: 'load' });
-      let quiet = 0;
-      await waitUntil(
-        async () => {
-          // No request is pending either while the page's own chunk still loads, so wait for its title as well.
-          const drawn = (await page.locator('#folio-main [data-page-title]').count()) > 0;
-          quiet = drawn && pending === 0 && !(await page.locator('[aria-busy="true"]').count()) ? quiet + 1 : 0;
-          return quiet >= 3;
-        },
-        { timeout: 10_000, interval: 50, label: 'mask detail route to settle' },
-      ).catch(() => {});
+      // No request is pending either while the page's own chunk still loads, so wait for its title first.
+      await page.locator('#folio-main [data-page-title]').first().waitFor({ state: 'attached', timeout: 10_000 }).catch(() => {});
+      await settle('[aria-busy="true"]');
       const totalTitles = await page.locator('#folio-main [data-page-title]').count();
       const visibleTitles = await page.locator('#folio-main [data-page-title]:visible').count();
       if (visibleTitles !== 1 || totalTitles !== 1) {
@@ -1114,7 +991,7 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
 }
 
 const started = performance.now();
-const launched = arg('--url') ? null : launch();
+const launched = arg('--url') ? null : launch(`e2e-${process.pid}`, arg('--scenario', 'multi-currency'), arg('--port') ? ['--port', arg('--port')] : []);
 const baseUrl = (arg('--url') ?? launched.baseUrl).replace(/\/+$/, '');
 let exitCode = 0;
 try {

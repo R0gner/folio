@@ -726,7 +726,7 @@ function CategoryEditor({
   onDeleted: () => void;
 }) {
   const { t } = useTranslation();
-  const { selectedFileId, locale } = usePortfolio();
+  const { selectedFileId, locale, language } = usePortfolio();
   const isSplit = useMediaQuery(FROM_DESKTOP);
   const writeLock = useWriteLockReason();
   const mutation = useDataChangesMutation();
@@ -755,7 +755,7 @@ function CategoryEditor({
     }),
     [node, parentNode, flat, taxonomy.categories, initialParent, locale],
   );
-  const draft = useDraft<CategoryValues>(`${draftPrefix}${locale}`, stored, { clearPrefix: draftPrefix });
+  const draft = useDraft<CategoryValues>(`${draftPrefix}${language}`, stored, { clearPrefix: draftPrefix });
   const v = draft.values;
   const weightParsed = v.weight.trim() === '' ? null : parsePercentInput(v.weight, locale);
   const weight = weightParsed?.kind === 'ok' ? weightParsed.weight : null;

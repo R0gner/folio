@@ -7,11 +7,32 @@ import { monthStart, parseIsoDate, parseTimestamp } from '@/lib/dates';
 
 export type SupportedLocale = 'en' | 'de';
 
-function language(locale: SupportedLocale): 'de' | 'en' {
+/**
+ * What the formatters take: the UI language, plus whether amounts are hidden (privacy mode). Carried in the
+ * locale (valid BCP 47), because every place that shows a number already passes it and re-renders with it.
+ */
+export type DisplayLocale = SupportedLocale | 'de-x-private' | 'en-x-private';
+
+export function displayLocale(lang: SupportedLocale, amountsHidden: boolean): DisplayLocale {
+  return amountsHidden ? `${lang}-x-private` : lang;
+}
+
+export function areAmountsHidden(locale: DisplayLocale): boolean {
+  return locale.endsWith('-x-private');
+}
+
+/** Stands for a hidden amount or share count: the same for every size, only the sign stays. */
+const HIDDEN = '•••';
+
+function hidden(value: number, signed = false): string {
+  return value < 0 ? `-${HIDDEN}` : signed && value > 0 ? `+${HIDDEN}` : HIDDEN;
+}
+
+function language(locale: DisplayLocale): SupportedLocale {
   return locale.startsWith('de') ? 'de' : 'en';
 }
 
-function resolveIntlLocale(locale: SupportedLocale): string {
+function resolveIntlLocale(locale: DisplayLocale): string {
   return language(locale) === 'de' ? 'de-DE' : 'en-US';
 }
 
@@ -49,12 +70,13 @@ function dateFormat(intlLocale: string, options: Intl.DateTimeFormatOptions): In
 export function formatCurrency(
   value: number | null | undefined,
   currency: string | null | undefined,
-  locale: SupportedLocale,
+  locale: DisplayLocale,
   options?: { compact?: boolean; signed?: boolean; whole?: boolean },
 ): string {
   if (value === null || value === undefined || Number.isNaN(value)) {
     return '—';
   }
+  if (areAmountsHidden(locale)) return hidden(value, options?.signed);
   const intlLocale = resolveIntlLocale(locale);
   try {
     return numberFormat(intlLocale, {
@@ -82,7 +104,7 @@ export function formatCurrency(
 export function formatPrice(
   value: number | null | undefined,
   currency: string | null | undefined,
-  locale: SupportedLocale,
+  locale: DisplayLocale,
   /** 2 for compact previews where a line must not wrap. */
   maxDecimals: 2 | 4 = 4,
 ): string {
@@ -103,7 +125,7 @@ export function formatPrice(
 
 export function formatPercent(
   value: number | null | undefined,
-  locale: SupportedLocale,
+  locale: DisplayLocale,
   options?: { signed?: boolean; isRatio?: boolean; fractionDigits?: number },
 ): string {
   if (value === null || value === undefined || Number.isNaN(value)) {
@@ -136,7 +158,7 @@ export function formatPercent(
  */
 export function formatIrr(
   value: number | null | undefined,
-  locale: SupportedLocale,
+  locale: DisplayLocale,
   options?: { signed?: boolean; fractionDigits?: number },
 ): string {
   if (value === null || value === undefined || Number.isNaN(value)) {
@@ -189,20 +211,20 @@ const COMPACT_UNITS: { size: number; en: string; de: string }[] = [
   { size: 1_000, en: 'k', de: 'k' },
 ];
 
-/** Axis tick of an amount (portfolio value, dividends). */
+/** Axis tick of an amount (portfolio value, dividends); empty while amounts are hidden. */
 export function formatCompactAxis(
   value: number | null | undefined,
   currency: string | null | undefined,
-  locale: SupportedLocale,
+  locale: DisplayLocale,
 ): string {
-  return compactAxisLabel(value, currency, locale);
+  return areAmountsHidden(locale) ? '' : compactAxisLabel(value, currency, locale);
 }
 
 /** Axis tick of a price per share; amounts use `formatCompactAxis`. */
 export function formatPriceAxis(
   value: number | null | undefined,
   currency: string | null | undefined,
-  locale: SupportedLocale,
+  locale: DisplayLocale,
 ): string {
   return compactAxisLabel(value, currency, locale);
 }
@@ -210,7 +232,7 @@ export function formatPriceAxis(
 function compactAxisLabel(
   value: number | null | undefined,
   currency: string | null | undefined,
-  locale: SupportedLocale,
+  locale: DisplayLocale,
 ): string {
   if (value === null || value === undefined || Number.isNaN(value)) {
     return '';
@@ -234,7 +256,7 @@ function compactAxisLabel(
 }
 
 /** Percentage axis tick from a ratio, with as many digits as the tick needs (`0.5%`, `1%`, never `-0%`). */
-export function formatPercentAxis(value: number | null | undefined, locale: SupportedLocale): string {
+export function formatPercentAxis(value: number | null | undefined, locale: DisplayLocale): string {
   if (value === null || value === undefined || Number.isNaN(value)) {
     return '';
   }
@@ -244,13 +266,14 @@ export function formatPercentAxis(value: number | null | undefined, locale: Supp
 
 export function formatShares(
   value: number | null | undefined,
-  locale: SupportedLocale,
+  locale: DisplayLocale,
   /** Fewer decimals for compact previews (e.g. 2); PP's 8 by default. */
   maxDecimals = 8,
 ): string {
   if (value === null || value === undefined || Number.isNaN(value)) {
     return '—';
   }
+  if (areAmountsHidden(locale)) return hidden(value);
   return numberFormat(resolveIntlLocale(locale), {
     minimumFractionDigits: 0,
     // PP stores shares with 8 decimals (Values.Share) and shows all of them.
@@ -259,19 +282,20 @@ export function formatShares(
 }
 
 /** An amount or share count without a unit (activity log values): grouped, at most 2 decimals. */
-export function formatPlainNumber(value: number, locale: SupportedLocale): string {
+export function formatPlainNumber(value: number, locale: DisplayLocale): string {
+  if (areAmountsHidden(locale)) return hidden(value);
   return numberFormat(resolveIntlLocale(locale), { maximumFractionDigits: 2 }).format(value);
 }
 
 /** Share delta with explicit sign (+ inbound, − outbound), e.g. depot bookings. */
-export function formatSignedShares(shares: number, locale: SupportedLocale): string {
+export function formatSignedShares(shares: number, locale: DisplayLocale): string {
   const formatted = formatShares(Math.abs(shares), locale);
   return shares > 0 ? `+${formatted}` : shares < 0 ? `−${formatted}` : formatted;
 }
 
 export function formatDurationDays(
   days: number | null | undefined,
-  locale: SupportedLocale,
+  locale: DisplayLocale,
 ): string {
   if (days === null || days === undefined || Number.isNaN(days)) {
     return '—';
@@ -291,7 +315,7 @@ export function formatDurationDays(
 /** A calendar day (`IsoDate`); instants with a time go through `formatTimestamp`. */
 export function formatDate(
   isoDate: IsoDate | null | undefined,
-  locale: SupportedLocale,
+  locale: DisplayLocale,
   style: 'short' | 'medium' | 'mediumShortYear' | 'monthYear' = 'medium',
 ): string {
   if (!isoDate) return '—';
@@ -326,7 +350,7 @@ export function formatDate(
 }
 
 /** Short name of a month (1–12), three letters without a dot: "Jan", "Mär", "Dez". */
-export function formatShortMonth(month: number, locale: SupportedLocale): string {
+export function formatShortMonth(month: number, locale: DisplayLocale): string {
   const iso = monthStart(`2024-${String(month).padStart(2, '0')}`);
   const parsed = parseIsoDate(iso);
   if (Number.isNaN(parsed.getTime())) return String(month);
@@ -334,7 +358,7 @@ export function formatShortMonth(month: number, locale: SupportedLocale): string
 }
 
 /** Weekday name of a calendar day: "Friday" / "Freitag". */
-export function formatWeekday(isoDate: IsoDate, locale: SupportedLocale): string {
+export function formatWeekday(isoDate: IsoDate, locale: DisplayLocale): string {
   const parsed = parseIsoDate(isoDate);
   if (Number.isNaN(parsed.getTime())) return isoDate;
   return dateFormat(resolveIntlLocale(locale), { weekday: 'long' }).format(parsed);
@@ -343,7 +367,7 @@ export function formatWeekday(isoDate: IsoDate, locale: SupportedLocale): string
 /**
  * Compact time-axis label: `day` "1.3." / "3/1", `month` "Jun 26" (three letters, no dot), `year` "2026".
  */
-export function formatAxisDate(isoDate: IsoDate, locale: SupportedLocale, unit: 'day' | 'month' | 'year'): string {
+export function formatAxisDate(isoDate: IsoDate, locale: DisplayLocale, unit: 'day' | 'month' | 'year'): string {
   const parsed = parseIsoDate(isoDate);
   if (Number.isNaN(parsed.getTime())) return isoDate;
   const intlLocale = resolveIntlLocale(locale);
@@ -355,7 +379,7 @@ export function formatAxisDate(isoDate: IsoDate, locale: SupportedLocale, unit: 
 }
 
 /** Date + time of an event (audit log, backups). */
-export function formatTimestamp(iso: string, locale: SupportedLocale, withSeconds = false): string {
+export function formatTimestamp(iso: string, locale: DisplayLocale, withSeconds = false): string {
   const parsed = parseTimestamp(iso);
   if (Number.isNaN(parsed.getTime())) return iso;
   return dateFormat(resolveIntlLocale(locale), {
@@ -365,7 +389,7 @@ export function formatTimestamp(iso: string, locale: SupportedLocale, withSecond
 }
 
 /** File size in B / KB / MB (binary units). */
-export function formatBytes(bytes: number, locale: SupportedLocale): string {
+export function formatBytes(bytes: number, locale: DisplayLocale): string {
   if (!Number.isFinite(bytes) || bytes < 0) return '—';
   const fmt = numberFormat(resolveIntlLocale(locale), { maximumFractionDigits: 1 });
   if (bytes >= 1_048_576) return `${fmt.format(bytes / 1_048_576)} MB`;

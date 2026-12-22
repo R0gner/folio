@@ -34,6 +34,7 @@ import { useAccountsQuery, useImportMutation, useInstrumentsQuery } from '@/hook
 import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/errors';
 import { formatCurrency, formatDate, formatShares } from '@/lib/format';
+import { shareCountText } from '@/lib/shareCount';
 import { rememberImportTarget, resolveImportTarget } from '@/lib/importTarget';
 import { detectImportKind, withImportExtension } from '@/lib/sharedFiles';
 
@@ -750,7 +751,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
                               </div>
                               {it.shares !== null && it.shares !== 0 && (
                                 <div className="text-[11px] text-fg-muted">
-                                  {t('instrument.shareCount', { count: it.shares, shares: formatShares(it.shares, locale) })}
+                                  {shareCountText(it.shares, t, locale)}
                                 </div>
                               )}
                             </div>

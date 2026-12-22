@@ -1,8 +1,8 @@
 diff --git a/frontend/src/lib/format.ts b/frontend/src/lib/format.ts
-index df0cae5..a130bc0 100644
+index c417273..4763e1a 100644
 --- a/frontend/src/lib/format.ts
 +++ b/frontend/src/lib/format.ts
-@@ -273,7 +273,7 @@ export function formatDurationDays(
+@@ -301,7 +301,7 @@ export function formatDurationDays(
      return '—';
    }
    const intlLocale = resolveIntlLocale(locale);

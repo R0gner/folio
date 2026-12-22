@@ -67,7 +67,7 @@ function SettingRow({ label, hint, children }: { label: string; hint?: string; c
 
 function GeneralSettings() {
   const { t } = useTranslation();
-  const { theme, toggleTheme, locale, setLocale, currency, setCurrency, selectedFile } = usePortfolio();
+  const { theme, toggleTheme, language, setLocale, currency, setCurrency, selectedFile } = usePortfolio();
   const { currencies } = useScopeOptions();
   const baseCurrency = selectedFile?.baseCurrency ?? 'EUR';
 
@@ -89,7 +89,7 @@ function GeneralSettings() {
         </SettingRow>
         <SettingRow label={t('controls.language')}>
           <SegmentedControl
-            value={locale}
+            value={language}
             onValueChange={setLocale}
             ariaLabel={t('controls.language')}
             options={[
