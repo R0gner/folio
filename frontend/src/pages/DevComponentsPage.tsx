@@ -77,10 +77,9 @@ const SAMPLE_SHARE: ShareModel = {
   title: 'Asset classes',
   subtitle: 'As of Dec 22, 2026',
   rows: [
-    { id: 'equity', name: 'Equity', color: '#6366f1', share: 0.72, amount: { value: 72_000, currency: 'EUR' } },
-    { id: 'bonds', name: 'Bonds', color: '#10b981', share: 0.28, amount: { value: 28_000, currency: 'EUR' } },
+    { id: 'equity', name: 'Equity', color: '#6366f1', cells: [{ text: () => '72%' }] },
+    { id: 'bonds', name: 'Bonds', color: '#10b981', cells: [{ text: () => '28%' }] },
   ],
-  moreLabel: (count) => `+${count} more`,
 };
 
 const GALLERY_TABS = ['foundations', 'primitives', 'patterns', 'templates'] as const;

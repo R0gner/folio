@@ -264,6 +264,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   // `count` makes each opening start anew, with amounts left out.
   const [shareSheet, setShareSheet] = useState({ open: false, count: 0 });
   const canShare = shareModel !== null;
+  const openShareImage = useCallback(() => setShareSheet(({ count }) => ({ open: true, count: count + 1 })), []);
   const pageActions = useMemo<readonly PageAction[]>(
     () =>
       canShare
@@ -274,11 +275,11 @@ export function AppShell({ children }: { children: ReactNode }) {
               label: t('share.title'),
               icon: Share2,
               group: 'share',
-              onSelect: () => setShareSheet(({ count }) => ({ open: true, count: count + 1 })),
+              onSelect: openShareImage,
             },
           ]
         : ownActions,
-    [ownActions, canShare, t],
+    [ownActions, canShare, openShareImage, t],
   );
   // Below lg the eye's place in the ⋯ menu; from lg it has its own button.
   const menuActions = useMemo<readonly PageAction[]>(
@@ -294,7 +295,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     ],
     [pageActions, amountsHidden, setAmountsHidden, t],
   );
-  const pageActionsContext = useMemo(() => ({ setActions: setPageActions, setShareModel }), []);
+  const pageActionsContext = useMemo(() => ({ setActions: setPageActions, setShareModel, openShareImage }), [openShareImage]);
   const [closedSections, setClosedSections] = usePersistentState<NavSection[]>(
     'folio.nav.closedSections',
     [...NAV_SECTIONS_COLLAPSED_BY_DEFAULT],

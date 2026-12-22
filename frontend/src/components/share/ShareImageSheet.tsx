@@ -10,7 +10,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { todayIsoDate } from '@/lib/dates';
 import { displayLocale } from '@/lib/format';
-import type { ShareModel } from '@/lib/shareImage/model';
+import { hasAmounts, type ShareModel } from '@/lib/shareImage/model';
 import { renderShareImage } from './renderShareImage';
 
 interface ShareImageSheetProps {
@@ -97,7 +97,7 @@ export function ShareImageSheet({ model, open, onOpenChange }: ShareImageSheetPr
       open={open}
       onOpenChange={onOpenChange}
       title={t('share.title')}
-      pinned={<Switch checked={amounts} onCheckedChange={setAmounts} label={t('share.showAmounts')} className="w-full justify-between text-sm" />}
+      pinned={hasAmounts(model) && <Switch checked={amounts} onCheckedChange={setAmounts} label={t('share.showAmounts')} className="w-full justify-between text-sm" />}
       footer={
         <>
           <Button variant={canShare || canCopy ? 'secondary' : 'default'} onClick={save} disabled={!image}>

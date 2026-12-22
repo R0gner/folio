@@ -5,14 +5,17 @@
 ## Sub-features
 
 - `share-preview` shows the image; it is 1080 px wide, light or dark like the app, in the app's language.
-- `share-amounts` adds amounts to the image. Off at every opening, whether or not privacy mode hides amounts in the app.
+- `share-amounts` adds amounts to the image. Off at every opening, whether or not privacy mode hides amounts in the app. Not there for images that have none (security).
 - `share-send`: `Share` opens the system's dialog on touch devices that can share files, `Copy` puts the PNG on the clipboard elsewhere. Both need HTTPS or `localhost`.
 - `share-save` downloads `<title>-<date>.png`, always available.
 - `share-allocation`: Allocation in its donut view, on the category that is open; Holdings in its donut view. Up to 20 rows, then `+7 more`. Negative categories are in the list, not in the ring. With an account, depot or category filter the image says `Part of the portfolio`.
 
+- `share-overview`: the performance chart of the Overview with total value, gain, TTWROR, IRR and drawdown. Without amounts it shows the return curve instead of the value; with a comparison the benchmarks and their returns.
+- `share-security`: price chart of a security with the change in the period, price and ISIN; no bookings. Also a button beside the chart. Needs two prices.
+
 ## How to get to it (user POV)
 
-- Desktop and tablet: ⋯ (`Actions`) in the top bar of Allocation or of Holdings in the donut view → `Share image`.
+- Desktop and tablet: ⋯ (`Actions`) in the top bar of Overview, a security, Allocation or Holdings (both in the donut view) → `Share image`.
 - Phone: ⋯ (`More`) → `Share image`.
 - Also in read-only mode, where it is the only entry of the desktop menu.
 
@@ -26,7 +29,7 @@ Preconditions:
 - **Open.** `$CTRL browser open /taxonomies --viewport 1440x900`, `$CTRL browser click --role button --name "Actions"`, then `$CTRL browser click --role menuitem --name "Share image"`. The dialog shows the ring, the categories with percentages and no amount.
 - **Amounts.** `$CTRL browser click --role switch --name "Show amounts"`: the total appears in the ring and an amount in each row. Close and open again: the switch is off.
 - **Phone.** `$CTRL browser open /taxonomies --viewport 375x812`, `$CTRL browser click --role button --name "More"`, then `$CTRL browser click --role button --name "Share image"`: a sheet from below. Back closes it.
-- **Proof.** `./verify e2e --only /holdings` opens the image of the holdings donut on phone and desktop, checks that it is not empty, saves and copies it. `./verify e2e --privacy` compares the text drawn into the image.
+- **Proof.** `./verify e2e` opens each image on phone and desktop (one route with `--only /holdings`), checks that it is not empty, saves and copies it. `./verify e2e --privacy` compares the text drawn into the image.
 
 ## Gotchas
 

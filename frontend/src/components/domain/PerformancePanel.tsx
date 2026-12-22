@@ -10,6 +10,7 @@ import { BenchmarkChips } from '@/components/domain/BenchmarkChips';
 import { benchmarkView } from '@/components/domain/benchmarkView';
 import { SecurityPickerSheet } from '@/components/domain/SecurityPicker';
 import { TimeframeBar } from '@/components/domain/TimeframeBar';
+import { overviewShareModel } from '@/components/share/overviewShareModel';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, MutationError } from '@/components/ui/QueryState';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
@@ -17,15 +18,17 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { useBenchmarks } from '@/hooks/useBenchmarks';
 import { useLiveSecurities } from '@/hooks/useLive';
 import { usePickedSecurity } from '@/hooks/useNewSecurity';
+import { useShareImage } from '@/hooks/usePageActions';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { usePerformanceQuery } from '@/hooks/useQueries';
+import { useOverviewQuery, usePerformanceQuery } from '@/hooks/useQueries';
 import { MAX_BENCHMARKS } from '@/lib/benchmarks';
 import { cn } from '@/lib/cn';
+import { shareSubtitle } from '@/lib/shareImage/subtitle';
 
 /** Performance chart with its mode switch and timeframe bar: on the page and, the same, full screen. */
 export function PerformancePanel() {
   const { t } = useTranslation();
-  const { theme } = usePortfolio();
+  const { theme, locale, filter } = usePortfolio();
   const { pathname, search } = useLocation();
   const picked = usePickedSecurity(pathname + search);
   // Comparisons are returns, so choosing one leads to that view.
@@ -41,6 +44,25 @@ export function PerformancePanel() {
     () => benchmarkView(performanceQuery.data, chosen, slots),
     [performanceQuery.data, chosen, slots],
   );
+  const report = useOverviewQuery().data;
+  const performance = performanceQuery.data;
+  const shareModel = useMemo(
+    () =>
+      report && performance && performance.series.length > 0
+        ? overviewShareModel(
+            {
+              report,
+              series: performance.series,
+              mode: chartMode,
+              subtitle: shareSubtitle({ from: performance.from, to: performance.to, filter }, t, locale),
+              comparison: comparing ? { portfolioColor: getChartThemeTokens(theme).accent, lines, chips } : undefined,
+            },
+            t,
+          )
+        : null,
+    [report, performance, chartMode, filter, comparing, theme, lines, chips, t, locale],
+  );
+  useShareImage(shareModel);
   const performanceInitialLoading = !performanceQuery.data && performanceQuery.isPending;
 
   const performanceCard = (full: boolean) => (

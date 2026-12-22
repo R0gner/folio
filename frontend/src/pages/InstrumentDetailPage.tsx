@@ -24,6 +24,7 @@ import { TradesTable } from '@/components/domain/TradesTable';
 import { tradeSortOptions, tradeStatusFilter } from '@/components/domain/tradeSort';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { securityShareModel } from '@/components/share/securityShareModel';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { CardContent } from '@/components/ui/Card';
@@ -37,13 +38,14 @@ import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useCsvExportAction } from '@/hooks/useCsvExportAction';
 import { useLiveFocus, useQuoteTimes } from '@/hooks/useLive';
-import { usePageActions } from '@/hooks/usePageActions';
+import { usePageActions, useShareImage } from '@/hooks/usePageActions';
 import { useEditActions } from '@/hooks/useEditActions';
 import { useInstrumentDetailQuery, useTradesQuery } from '@/hooks/useQueries';
 import { byNumber, byText, useSortState, useSortedRows, type Comparator } from '@/hooks/useSort';
 import { BELOW_TABLET, matchesMedia } from '@/lib/breakpoints';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate, formatIrr, formatPercent, formatPrice, formatShares } from '@/lib/format';
+import { shareSubtitle } from '@/lib/shareImage/subtitle';
 import { shareCountText } from '@/lib/shareCount';
 import { SECURITY_TABS, type SecurityTab } from '@/lib/routes';
 
@@ -124,6 +126,13 @@ export function InstrumentDetailPage() {
   const isInitialLoading = !data && detailQuery.isPending;
 
   const hasChart = useMemo(() => buildPriceAxis(data?.prices ?? [], data?.transactions ?? []).dates.length > 0, [data]);
+
+  const shareModel = useMemo(() => {
+    if (!data || data.prices.length < 2) return null;
+    const period = { from: data.prices[0].date, to: data.prices[data.prices.length - 1].date };
+    return securityShareModel(data, shareSubtitle({ ...period, filter: 'all' }, t, locale), t);
+  }, [data, t, locale]);
+  const openShareImage = useShareImage(shareModel);
 
   const transactions = useSortedRows(data?.transactions, txSort, TX_COMPARATORS, BY_DATE_DESC);
   const dividendTxs = useMemo(() => (data?.transactions ?? []).filter((tx) => tx.type === 'DIVIDENDS'), [data]);
@@ -292,9 +301,11 @@ export function InstrumentDetailPage() {
   const chartActions = (full: boolean) => (
     // Icons centred on the change/date line like the trade lines (the buttons are taller than the line).
     <div className="flex items-center -mr-2 -mb-2 tap:-mb-3">
-      <Button variant="ghost" size="icon" disabled aria-label={t('overview.shareChart')} title={t('overview.shareChart')}>
-        <Share2 className="h-4 w-4" />
-      </Button>
+      {shareModel && openShareImage && (
+        <Button variant="ghost" size="icon" onClick={openShareImage} aria-label={t('share.title')} title={t('share.title')}>
+          <Share2 className="h-4 w-4" />
+        </Button>
+      )}
       <Button
         variant="ghost"
         size="icon"

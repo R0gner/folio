@@ -57,7 +57,9 @@ if (READ_ONLY && process.env.FOLIO_READ_ONLY !== 'true' && !arg('--url')) proces
 const { nav: NAV, editing: EDITING } = navRoutes();
 
 /** Routes that share an image; Holdings does so in its donut view, set below. */
-const SHARED = ['/holdings'];
+const isShared = (route) => ['/', '/holdings'].includes(route) || /^\/securities\/[^/?]+$/.test(route);
+/** Shared images that have only prices, so there are no amounts to turn on. */
+const NO_AMOUNTS = /^\/securities\//;
 
 /** True when a route opens a selected item inside a maintenance mask (single pane below lg). */
 const isMaskDetailRoute = (route) =>
@@ -767,9 +769,12 @@ async function checkShareImage(browser, baseUrl, fileId, shareRoutes) {
         const hidden = await read();
         if (hidden.width !== 1080 || hidden.colors < 5) problems.push(`the image is empty or has the wrong size: ${JSON.stringify(hidden)}`);
         const amounts = sheet.getByRole('switch', { name: 'Show amounts' });
-        if ((await amounts.getAttribute('aria-checked')) !== 'false') problems.push('amounts are not left out at first');
-        await amounts.click();
-        await waitUntil(async () => (await read()).src !== hidden.src, { timeout: 3000, interval: 50, label: 'the image with amounts' });
+        const hasAmounts = !NO_AMOUNTS.test(route);
+        if (hasAmounts) {
+          if ((await amounts.getAttribute('aria-checked')) !== 'false') problems.push('amounts are not left out at first');
+          await amounts.click();
+          await waitUntil(async () => (await read()).src !== hidden.src, { timeout: 3000, interval: 50, label: 'the image with amounts' });
+        } else if (await amounts.count()) problems.push('"Show amounts" although the image has none');
         const [download] = await Promise.all([page.waitForEvent('download'), sheet.getByRole('button', { name: 'Save' }).click()]);
         if (!/^[\p{L}\p{N}-]+-\d{4}-\d\d-\d\d\.png$/u.test(download.suggestedFilename())) problems.push(`file name: ${download.suggestedFilename()}`);
         if (!phone) {
@@ -782,8 +787,8 @@ async function checkShareImage(browser, baseUrl, fileId, shareRoutes) {
         await sheet.waitFor({ state: 'detached' });
         if (new URL(page.url()).pathname !== new URL(baseUrl + route).pathname) problems.push(`Back left the page for ${page.url()}`);
         // Every opening starts without amounts again.
-        const again = await openShareImage(page, phone);
-        if ((await again.getByRole('switch').getAttribute('aria-checked')) !== 'false') problems.push('amounts stay shown when opened again');
+        const again = hasAmounts && (await openShareImage(page, phone));
+        if (again && (await again.getByRole('switch').getAttribute('aria-checked')) !== 'false') problems.push('amounts stay shown when opened again');
       } catch (e) {
         problems.push(`share image: ${e instanceof Error ? e.message : String(e)}`);
       }
@@ -1091,7 +1096,7 @@ try {
     const [perCombo, ...others] = await Promise.all([
       Promise.all(combos.map(([v, t]) => checkCombo(browser, baseUrl, fileId, routeList, v, t))),
       checkMaskDetailHeaders(browser, baseUrl, fileId, maskRoutes),
-      checkShareImage(browser, baseUrl, fileId, security ? routeList.filter((r) => SHARED.includes(r)) : []),
+      checkShareImage(browser, baseUrl, fileId, security ? routeList.filter(isShared) : []),
       checkTabletShell(browser, baseUrl, fileId, routeList.filter((r) => NAV.includes(r))),
       wizard ? checkNewSecurity(browser, baseUrl, fileId, security) : [],
       dashboard && routeList.includes(`/data/dashboards/edit/${dashboard}`) ? checkDashboardEditor(browser, baseUrl, fileId, dashboard) : [],
