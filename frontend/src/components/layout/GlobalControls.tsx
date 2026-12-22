@@ -96,23 +96,29 @@ export function SettingsControls({ layout, onOpenImport, scope = 'analysis' }: C
   const isMobile = layout === 'mobile';
 
   const failedCount = refreshMutation.data?.failedSecurities ?? 0;
+  // Not asked at all: no failure, but no new prices either.
+  const lockedCount = refreshMutation.data?.missingCredentials ?? 0;
   const refresh = refreshMutation.isPending
     ? 'busy'
     : refreshMutation.isError
       ? 'failed'
       : refreshMutation.isSuccess
-        ? failedCount > 0 ? 'partial' : 'done'
+        ? failedCount + lockedCount > 0 ? 'partial' : 'done'
         : 'idle';
   const refreshLabel = {
     busy: t('controls.refreshingQuotes'),
     failed: t('controls.quotesRefreshFailed'),
-    partial: t('controls.quotesPartlyRefreshed', { count: failedCount }),
+    partial: [
+      failedCount > 0 && t('controls.quotesPartlyRefreshed', { count: failedCount }),
+      lockedCount > 0 && t('controls.quotesNotAsked', { count: lockedCount }),
+    ].filter(Boolean).join(', '),
     done: t('controls.quotesRefreshed'),
     idle: t('controls.refreshQuotes'),
   }[refresh];
   const refreshDetail = refresh === 'failed' ? errorMessage(refreshMutation.error) : undefined;
   // The label stays fixed so the header never jumps; the state shows in the icon, tooltip and status line.
-  // Only a failure keeps its text visible: that is the state that must stand out.
+  // Only a failure keeps its text visible: that is the state that must stand out. The full-width phone button has
+  // no tooltip and room for every state.
   const refreshTitle = refresh === 'idle' ? refreshLabel : [refreshLabel, refreshDetail].filter(Boolean).join(': ');
 
   return (
@@ -157,7 +163,7 @@ export function SettingsControls({ layout, onOpenImport, scope = 'analysis' }: C
           <RefreshCw className="h-3.5 w-3.5" />
         )}
         <span className={cn(!isMobile && 'hidden xl:inline', refresh === 'failed' && 'text-negative')}>
-          {refresh === 'failed' ? refreshLabel : t('controls.refreshQuotes')}
+          {refresh === 'failed' || isMobile ? refreshLabel : t('controls.refreshQuotes')}
         </span>
       </Button>
       )}

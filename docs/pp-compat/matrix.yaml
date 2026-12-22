@@ -767,7 +767,7 @@ features:
   view:
     status: done
     since: 0.4.0
-    note: 'Verwaltung → Wertpapiere: Quelle, letzter Kurstag und Status je Wertpapier, Filter „Braucht Aufmerksamkeit“ (nur gehaltene, beobachtete, im Sparplan bespielte und Wechselkurse); Fehlertext im Kurse-Tab'
+    note: 'Verwaltung → Wertpapiere: Quelle, letzter Kurstag und Status je Wertpapier, Filter „Ohne neue Kurse“ (nur gehaltene, beobachtete, im Sparplan bespielte und Wechselkurse); Fehlertext im Kurse-Tab'
     history:
     - v: 0.2.8
       status: partial

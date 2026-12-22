@@ -103,6 +103,7 @@ class LiveQuoteSourceTest {
         assertEquals(GapReason.END_OF_DAY_ONLY, gap(security("DE", "EUROSTATHICP")));
         assertEquals(GapReason.END_OF_DAY_ONLY, gap(security("MBG.DE", QuoteSourceCatalog.PP)));
         assertEquals(GapReason.NEEDS_LOGIN, gap(security("MSFT", QuoteSourceCatalog.PP)));
+        assertEquals(GapReason.NEEDS_LOGIN, gap(security("ACME.DE", QuoteSourceCatalog.PP)), "its closing prices need it, too");
         assertEquals(GapReason.NEEDS_KEY, gap(security("MSFT", AlphavantageQuoteFeed.ID)));
         assertNull(gap(security("SAP.DE", YahooFinanceQuoteFeed.ID)));
         assertNull(gap(security("XBTEUR", KrakenQuoteFeed.ID)));

@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import dev.folio.core.PpAccount;
 import dev.folio.core.QuoteSourceCatalog;
+import dev.folio.core.QuoteStatus;
 import dev.folio.core.QuoteSourceCatalog.Kind;
 import dev.folio.core.QuoteSourceCatalog.Source;
 import dev.folio.core.QuoteStatus.LastRefresh;
@@ -21,6 +22,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HexFormat;
@@ -243,7 +245,10 @@ public class QuoteSourceService implements AutoCloseable {
         return counts;
     }
 
-    /** Securities per source that need credentials, over all portfolio files, sorted by name per file. */
+    /**
+     * Securities per source that need credentials, over all portfolio files, sorted by name per file. Only those
+     * whose prices count today ({@link QuoteStatus#used}), so a sold one raises no warning.
+     */
     public Map<String, List<UsedBy>> usage() {
         Map<String, List<UsedBy>> result = new LinkedHashMap<>();
         for (PortfolioRegistry.FileSummary file : registry.listFiles()) {
@@ -253,13 +258,17 @@ public class QuoteSourceService implements AutoCloseable {
                     if (m.client() == null) return out;
                     Map<String, Set<String>> usage = QuoteSourceCatalog.usage(m.client());
                     if (usage.isEmpty()) return out;
+                    Set<String> used = used(m.client());
                     Map<String, String> names = new HashMap<>();
                     m.client().getSecurities().forEach(sec -> names.put(sec.getUUID(), sec.getName()));
-                    usage.forEach((id, uuids) -> out.put(id, uuids.stream()
-                        .map(u -> new UsedBy(file.id(), u, names.get(u)))
-                        .sorted(java.util.Comparator.comparing(UsedBy::securityName,
-                            java.util.Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)))
-                        .toList()));
+                    usage.forEach((id, uuids) -> {
+                        List<UsedBy> users = uuids.stream().filter(used::contains)
+                            .map(u -> new UsedBy(file.id(), u, names.get(u)))
+                            .sorted(java.util.Comparator.comparing(UsedBy::securityName,
+                                java.util.Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)))
+                            .toList();
+                        if (!users.isEmpty()) out.put(id, users);
+                    });
                     return out;
                 });
                 perFile.forEach((id, list) -> result.computeIfAbsent(id, k -> new ArrayList<>()).addAll(list));
@@ -268,6 +277,11 @@ public class QuoteSourceService implements AutoCloseable {
             }
         }
         return result;
+    }
+
+    private static Set<String> used(name.abuchen.portfolio.model.Client client) {
+        return QuoteStatus.used(client, LocalDate.now()).stream()
+            .map(name.abuchen.portfolio.model.Security::getUUID).collect(java.util.stream.Collectors.toSet());
     }
 
     public Map<String, List<QuoteFailure>> lastRefreshFailures() {

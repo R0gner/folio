@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
 import type { QuoteSource, QuoteSourcesStatus } from '@/api/types';
-import { LiveGapList } from '@/components/domain/LiveGaps';
+import { LiveGapsSheet } from '@/components/domain/LiveGaps';
 import { YahooOfferSheet } from '@/components/domain/YahooOffer';
 import { PageSection } from '@/components/layout/Page';
 import { Button } from '@/components/ui/Button';
@@ -52,20 +52,25 @@ function StateMark({ state }: { state: SourceState }) {
  */
 export function QuoteSourcesSettings() {
   const query = useQuoteSourcesQuery();
+  const writeLock = useWriteLockReason();
 
   return (
     <>
-      <ClosingPricesSection />
-      <LiveQuotesSection />
-      <QueryState query={query} loading={<ListSkeleton rows={4} className="p-3.5 md:p-0" />}>
-      {(data) => (
-        <>
-          <PpAccountSection data={data} />
-          <PrefsImportSection data={data} />
-          <ApiKeysSection data={data} />
-        </>
+      {writeLock && (
+        <Notice tone="warning" className="max-md:mx-3 max-md:mt-3">
+          {writeLock}
+        </Notice>
       )}
+      <ClosingPricesSection />
+      <QueryState query={query} loading={<ListSkeleton rows={4} className="p-3.5 md:p-0" />}>
+        {(data) => (
+          <>
+            <PpAccountSection data={data} />
+            <ApiKeysSection data={data} />
+          </>
+        )}
       </QueryState>
+      <LiveQuotesSection />
     </>
   );
 }
@@ -131,6 +136,7 @@ function LiveQuotesSection() {
   const { report } = useLiveReport('all', {});
   const offer = useYahooOffer(report?.gaps ?? []);
   const [offerOpen, setOfferOpen] = useState(false);
+  const [gapsOpen, setGapsOpen] = useState(false);
   const writeLock = useWriteLockReason();
   const enabled = save.isPending ? save.variables : (settings.data?.enabled ?? false);
   return (
@@ -150,22 +156,20 @@ function LiveQuotesSection() {
       <div className="px-3.5 pb-4 md:px-5 md:pb-5 space-y-2 text-xs text-fg-muted">
         <p>{t('live.hint')}</p>
         <MutationError mutation={save} />
-      </div>
-      {enabled && report && report.gaps.length > 0 && (
-        <>
-          <h3 className="px-3.5 pb-2 md:px-5 text-xs font-medium text-fg-muted">
-            {t('live.gapsTitle')} ({report.gaps.length})
-          </h3>
-          <LiveGapList gaps={report.gaps} />
-          {offer && (
-            <div className="px-3.5 py-3.5 md:px-5">
-              <Button variant="secondary" onClick={() => setOfferOpen(true)}>
+        {enabled && report && report.gaps.length > 0 && (
+          <div className="flex flex-wrap gap-2 pt-2">
+            <Button size="sm" variant="secondary" onClick={() => setGapsOpen(true)}>
+              {t('live.gapCount', { count: report.gaps.length })}
+            </Button>
+            {offer && (
+              <Button size="sm" variant="secondary" onClick={() => setOfferOpen(true)}>
                 {t('live.yahoo.open', { count: offer.securities.length })}
               </Button>
-            </div>
-          )}
-        </>
-      )}
+            )}
+          </div>
+        )}
+      </div>
+      <LiveGapsSheet gaps={report?.gaps ?? []} open={gapsOpen} onOpenChange={setGapsOpen} inSettings />
       <YahooOfferSheet offer={offer} open={offerOpen} onOpenChange={setOfferOpen} />
     </PageSection>
   );
@@ -274,7 +278,7 @@ function PpAccountSection({ data }: { data: QuoteSourcesStatus }) {
                     <Input
                       {...field}
                       value={redirect}
-                      disabled={!started}
+                      disabled={Boolean(writeLock)}
                       inputMode="url"
                       autoComplete="off"
                       // eslint-disable-next-line no-restricted-syntax -- example of the URL to paste, not language
@@ -283,7 +287,7 @@ function PpAccountSection({ data }: { data: QuoteSourcesStatus }) {
                     />
                   )}
                 </FormField>
-                <Button type="submit" size="sm" disabled={!started || !redirect.trim()} busy={complete.isPending}>
+                <Button type="submit" size="sm" disabled={Boolean(writeLock) || !redirect.trim()} busy={complete.isPending}>
                   {t('quoteSources.connect')}
                 </Button>
               </form>
@@ -411,7 +415,9 @@ function ApiKeysSection({ data }: { data: QuoteSourcesStatus }) {
               <StateMark state={stateOf(s)} />
               <div className="min-w-0">
                 <div className="text-sm font-medium text-fg truncate">{s.name}</div>
-                <div className={cn('text-[11px] text-fg-muted truncate', hasKey(s) && 'font-mono')}>{statusText(s)}</div>
+                {stateOf(s) !== 'unused' && (
+                  <div className={cn('text-[11px] text-fg-muted truncate', hasKey(s) && 'font-mono')}>{statusText(s)}</div>
+                )}
               </div>
             </div>
           ),
@@ -423,6 +429,7 @@ function ApiKeysSection({ data }: { data: QuoteSourcesStatus }) {
             ) : undefined,
         })}
       />
+      <PrefsImport data={data} />
       {editing && <KeyDialog source={editing} onClose={() => setEditingId(null)} />}
     </PageSection>
   );
@@ -569,7 +576,7 @@ function KeyDialog({ source, onClose }: { source: QuoteSource; onClose: () => vo
 }
 
 /** Where the desktop app keeps the keys; mounting the file next to the portfolio imports it at start. */
-function PrefsImportSection({ data }: { data: QuoteSourcesStatus }) {
+function PrefsImport({ data }: { data: QuoteSourcesStatus }) {
   const { t } = useTranslation();
   const { locale } = usePortfolio();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -579,8 +586,7 @@ function PrefsImportSection({ data }: { data: QuoteSourcesStatus }) {
     ids.map((id) => data.sources.find((s) => s.id === id)?.name ?? id).join(', ');
 
   return (
-    <PageSection title={t('quoteSources.prefsTitle')} detached>
-      <div className="px-3.5 pb-4 md:px-5 md:pb-5 space-y-3">
+      <div className="border-t border-border px-3.5 py-4 md:px-5 space-y-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <input
             ref={fileInput}
@@ -647,7 +653,6 @@ function PrefsImportSection({ data }: { data: QuoteSourcesStatus }) {
           </div>
         </details>
       </div>
-    </PageSection>
   );
 }
 

@@ -2,6 +2,7 @@ package dev.folio.core;
 
 import dev.folio.core.model.CoreModels.QuoteFailure;
 import dev.folio.core.model.CoreModels.QuoteRefreshCoreResult;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -32,7 +33,7 @@ public final class QuoteRefresh implements Download {
 
     /**
      * A feed that cannot work yet ({@code feedReady} false, i.e. credentials missing) is not sent to the provider;
-     * its securities are counted in {@code missingCredentials}.
+     * those of its securities whose prices count ({@link QuoteStatus#used}) are the {@code missingCredentials}.
      */
     public static QuoteRefresh plan(Client client, Predicate<Security> which, Predicate<String> feedReady) {
         List<Security> chosen = client.getSecurities().stream().filter(which).toList();
@@ -66,6 +67,7 @@ public final class QuoteRefresh implements Download {
         int failed = 0;
         int skipped = covered.size() - asked.size();
         int missingCredentials = 0;
+        Set<Security> used = QuoteStatus.used(client, LocalDate.now());
         List<String> errors = new ArrayList<>();
         List<QuoteFailure> failures = new ArrayList<>();
         List<String> replacedSeries = new ArrayList<>();
@@ -80,7 +82,7 @@ public final class QuoteRefresh implements Download {
             }
             QuoteDownload.Result result = stored.get();
             if (!result.asked()) skipped++;
-            if (result.missingCredentials()) missingCredentials++;
+            if (result.missingCredentials() && used.contains(security)) missingCredentials++;
             if (result.changed()) updated++;
             if (result.seriesReplaced()) replacedSeries.add(security.getName());
             if (!result.failures().isEmpty()) failed++;

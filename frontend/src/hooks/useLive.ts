@@ -65,6 +65,11 @@ export function useLiveTotal(): { time?: string; gaps: readonly LiveGap[] } {
   }, [report, filter, currency, locale]);
 }
 
+/** Held securities without a live quote, also when none has one. */
+export function useLiveGaps(): readonly LiveGap[] {
+  return useContext(LiveContext).report?.gaps ?? [];
+}
+
 /** The live quote of one security of the file, or why it has none; while mounted it is loaded. */
 export function useLiveSecurity(uuid: string): { quote?: { price: number; when: string }; gap?: LiveGap['reason'] } {
   const { report } = useContext(LiveContext);
