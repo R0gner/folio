@@ -41,7 +41,7 @@ const USER_INPUT = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
  * Per-route scroll position (`history.scrollRestoration` is `manual`): recorded per pathname in memory and
  * sessionStorage, restored on Back/Forward and on a reload once no query is fetching. A list that starts
  * with its first rows again is followed to its end, where it loads or reveals more, until the page is long
- * enough. Input from the user ends that.
+ * enough. Input from the user ends that, and the place the page is at then counts as the one it was left at.
  *
  * Layout effects: once the new page is in the document the browser may cut the scroll position to its length, and
  * that scroll event must already count for the new route, not overwrite the position of the one that was left.
@@ -88,7 +88,13 @@ export function useScrollRestoration(): void {
     const stop = () => {
       restoring.current = false;
       window.cancelAnimationFrame(rafId);
-      for (const type of USER_INPUT) window.removeEventListener(type, stop);
+      for (const type of USER_INPUT) window.removeEventListener(type, onInput);
+    };
+    const onInput = () => {
+      stop();
+      // Without a scroll event nothing else replaces the old position. Only in memory: a second reload while
+      // the page still loads (a key or a pull, so input too) restores it from the storage.
+      scrollPositions.set(pathname, window.scrollY);
     };
     const step = () => {
       rafId = window.requestAnimationFrame(step);
@@ -105,7 +111,7 @@ export function useScrollRestoration(): void {
     };
 
     restoring.current = true;
-    for (const type of USER_INPUT) window.addEventListener(type, stop, { passive: true });
+    for (const type of USER_INPUT) window.addEventListener(type, onInput, { passive: true });
     rafId = window.requestAnimationFrame(step);
     return stop;
   }, [pathname, locationKey, navigationType, queryClient]);

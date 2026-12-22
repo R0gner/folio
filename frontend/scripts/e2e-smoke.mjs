@@ -173,7 +173,7 @@ async function checkAmountToInvest(page) {
  * nothing else; closing it otherwise, or following a link inside it, leaves no history entry behind.
  * Each part runs only where the file has the data for it. Adds to `problems`; throws when a step is stuck.
  */
-async function checkOverlayHistory(page, route, problems) {
+async function checkOverlayHistory(page, route, settle, problems) {
   const timeout = 3000;
   const position = () => page.evaluate(() => ({ path: location.pathname, idx: history.state?.idx, y: Math.round(scrollY) }));
   const at = (pathname, idx) =>
@@ -253,7 +253,29 @@ async function checkOverlayHistory(page, route, problems) {
     await page.goBack();
     await at('/', 0);
     // Overview left at its top: Back shows it there, however far the section was scrolled, and Forward its place.
-    await page.evaluate(() => (dispatchEvent(new Event('touchstart')), scrollTo(0, 0)));
+    // Its top is where a touch ended the restoring of an older position, before the page had moved.
+    const overview = page.locator('[data-page-title]').filter({ hasText: 'Portfolio Overview' });
+    await overview.waitFor({ state: 'attached', timeout });
+    await page.evaluate(() => (dispatchEvent(new Event('touchstart')), scrollTo(0, 60)));
+    await page.waitForFunction(() => sessionStorage.getItem('folio.scroll./') === '60', undefined, { timeout });
+    await settle('[aria-busy="true"]');
+    let release;
+    const released = new Promise((done) => (release = done));
+    // The position is restored once nothing is loading.
+    await page.route(/\/api\/v1\/files\/[^/]+\//, async (r) => {
+      await released;
+      await r.continue();
+    });
+    try {
+      await page.reload({ waitUntil: 'load' });
+      await overview.waitFor({ state: 'attached', timeout });
+      await page.evaluate(() => dispatchEvent(new Event('touchstart')));
+      const { y } = await position();
+      if (y) problems.push(`the overview is at ${y} before its data is there, so Back to its top proves nothing`);
+    } finally {
+      release();
+      await page.unrouteAll({ behavior: 'wait' });
+    }
     await press(menu);
     await press(drawer.getByRole('link', { name: 'Transactions' }));
     await at('/transactions', 1);
@@ -745,7 +767,7 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
     }
     if (phone && theme === 'dark' && ['/', '/transactions', '/settings', '/dev/components'].includes(route)) {
       const busy = route === '/dev/components' ? null : '[aria-busy="true"]';
-      await checkOverlayHistory(page, route, problems).catch((e) => problems.push(`overlay history check stuck: ${e.message}`));
+      await checkOverlayHistory(page, route, settle, problems).catch((e) => problems.push(`overlay history check stuck: ${e.message}`));
       if (route === '/dev/components') await checkReorder(page, baseUrl).catch((e) => problems.push(`reordering by touch failed: ${e.message}`));
       await settle(busy);
       await page.goto(baseUrl + route, { waitUntil: 'load' });
