@@ -104,8 +104,9 @@ class ReadParamsParityTest {
             JsonNode tools = app.mcp("tools/list", "{}").path("result").path("tools");
             assertProps(tools, "folio_list_transactions", "fileId", "filter", "from", "to", "currency", "type",
                 "securityUuid", "search", "sortBy", "sortDir", "limit", "offset");
-            assertProps(tools, "folio_list_trades", "fileId", "filter", "currency", "status", "security", "sortBy", "sortDir");
-            assertProps(tools, "folio_list_holdings", "fileId", "filter", "asOf", "currency", "includeClosed");
+            assertProps(tools, "folio_list_trades", "fileId", "filter", "currency", "status", "security", "sortBy", "sortDir",
+                "prices");
+            assertProps(tools, "folio_list_holdings", "fileId", "filter", "asOf", "currency", "includeClosed", "prices");
             assertProps(tools, "folio_get_ledger", "fileId", "uuid", "asOf", "currency", "limit", "offset");
         }
     }

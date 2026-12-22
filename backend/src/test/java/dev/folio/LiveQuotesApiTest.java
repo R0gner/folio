@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.folio.core.PortfolioClientAdapter;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -27,6 +28,8 @@ import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.SecurityPrice;
+import name.abuchen.portfolio.model.TaxonomyTemplate;
+import name.abuchen.portfolio.model.Watchlist;
 import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.online.QuoteFeed;
 import name.abuchen.portfolio.online.QuoteFeedData;
@@ -120,6 +123,56 @@ class LiveQuotesApiTest {
             assertEquals(2, yahoo.requests.get());
             JsonNode tool = app.tool("folio_get_live_quotes", "{\"fileId\":\"live\"}");
             assertEquals(live.get("dayChange"), tool.get("dayChange"));
+        }
+    }
+
+    /** Every report on live quotes is the report PP core gives for a file that has the same quotes stored. */
+    @Test
+    void reportsWithLivePricesEqualThoseOfAFileWithTheSameQuotes() throws Exception {
+        Security up = held("UP", price(YESTERDAY.minusDays(1), 95), price(YESTERDAY, 100));
+        Security down = held("DOWN", price(YESTERDAY, 50));
+        client.addTaxonomy(TaxonomyTemplate.byId("assetclasses").build());
+        Watchlist watchlist = new Watchlist();
+        watchlist.setName("Mine");
+        watchlist.addSecurity(up);
+        client.addWatchlist(watchlist);
+        yahoo.prices.putAll(Map.of("UP", 104.0, "DOWN", 49.0));
+        try (TestApp app = start()) {
+            JsonNode live = settled(app, "");
+            String taxonomy = client.getTaxonomies().get(0).getId();
+            String period = "from=" + YESTERDAY.minusDays(5) + "&to=" + TODAY;
+            String day = "from=" + YESTERDAY + "&to=" + TODAY;
+            up.setLatest(new LatestSecurityPrice(TODAY, Values.Quote.factorize(104)));
+            down.setLatest(new LatestSecurityPrice(TODAY, Values.Quote.factorize(49)));
+            new PortfolioClientAdapter().saveNew(client, dir.resolve("stored.portfolio"), false);
+            assertTrue(Poll.until(() -> app.registry.count() == 2, Duration.ofSeconds(20)));
+
+            for (String report : List.of("overview?" + period, "holdings?", "performance?" + period,
+                    "performance/calculation?" + period, "performance/monthly?" + period, "performance/contributors?" + day,
+                    "instruments/" + up.getUUID() + "?" + period, "accounts?", "taxonomies?",
+                    "taxonomies/" + taxonomy + "/history?" + period, "watchlists?", "trades?")) {
+                JsonNode expected = app.get("/api/v1/files/stored/" + report);
+                JsonNode actual = app.get(API + "/" + report + "&prices=live");
+                ((ObjectNode) expected).remove("fileId");
+                ((ObjectNode) actual).remove("fileId");
+                assertEquals(expected, actual, report);
+            }
+            assertEquals(live.get("totalValue"), app.get(API + "/overview?prices=live").get("kpis").get("totalValue"));
+            assertEquals(1500, app.get(API + "/overview?prices=stored").get("kpis").get("totalValue").asDouble(), 1e-9);
+            JsonNode contributors = app.tool("folio_list_contributors", """
+                {"fileId":"live","from":"%s","to":"%s","prices":"live"}""".formatted(YESTERDAY, TODAY));
+            assertEquals(40, contributors.get("contributors").get(0).get("gain").asDouble(), 1e-9);
+            app.json("GET", API + "/overview?prices=best", null, 400);
+        }
+    }
+
+    @Test
+    void withoutLiveQuotesTheReportsAreTheStoredOnes() throws Exception {
+        held("UP", price(YESTERDAY, 100));
+        yahoo.prices.put("UP", 104.0);
+        try (TestApp app = start()) {
+            assertEquals(app.get(API + "/overview"), app.get(API + "/overview?prices=live"));
+            assertEquals(0, yahoo.requests.get(), "a report loads no quotes");
         }
     }
 

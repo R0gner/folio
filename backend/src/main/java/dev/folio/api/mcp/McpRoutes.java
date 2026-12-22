@@ -194,17 +194,17 @@ public class McpRoutes {
     private Object dispatchTool(String name, JsonNode args) throws Exception {
         return switch (name) {
             case "folio_list_files" -> Map.of("files", registry.listFiles());
-            case "folio_list_accounts" -> calculations.getAccounts(
+            case "folio_list_accounts" -> reports(args).getAccounts(
                 reqStr(args, "fileId"), optDate(args, "asOf"), optCurrency(args));
             case "folio_get_ledger" -> calculations.getLedger(
                 reqStr(args, "fileId"), reqStr(args, "uuid"), optDate(args, "asOf"), optCurrency(args),
                 optInt(args, "limit", 100, 1, QueryParams.MAX_LIMIT), optInt(args, "offset", 0, 0, Integer.MAX_VALUE));
-            case "folio_list_holdings" -> calculations.getHoldings(
+            case "folio_list_holdings" -> reports(args).getHoldings(
                 reqStr(args, "fileId"), optStr(args, "filter"), optDate(args, "asOf"),
                 optCurrency(args), optBool(args, "includeClosed", false));
             case "folio_get_overview" -> {
                 QueryParams.Range range = optRange(args);
-                yield calculations.getOverview(
+                yield reports(args).getOverview(
                     reqStr(args, "fileId"), optStr(args, "filter"), range.from(), range.to(), optCurrency(args));
             }
             case "folio_list_transactions" -> {
@@ -216,7 +216,7 @@ public class McpRoutes {
                     QueryParams.lowerEnum("sortDir", argText(args, "sortDir"), "desc", QueryParams.SORT_DIR),
                     optInt(args, "limit", 100, 1, QueryParams.MAX_LIMIT), optInt(args, "offset", 0, 0, Integer.MAX_VALUE));
             }
-            case "folio_list_trades" -> calculations.getTrades(
+            case "folio_list_trades" -> reports(args).getTrades(
                 reqStr(args, "fileId"), optStr(args, "filter"), optCurrency(args),
                 QueryParams.lowerEnum("status", argText(args, "status"), "all", QueryParams.TRADE_STATUS),
                 optStr(args, "security"),
@@ -224,31 +224,31 @@ public class McpRoutes {
                 QueryParams.lowerEnum("sortDir", argText(args, "sortDir"), "desc", QueryParams.SORT_DIR));
             case "folio_list_instruments" -> calculations.getInstruments(
                 reqStr(args, "fileId"), optBool(args, "includeRetired", true));
-            case "folio_list_taxonomies" -> calculations.getTaxonomies(
+            case "folio_list_taxonomies" -> reports(args).getTaxonomies(
                 reqStr(args, "fileId"), optStr(args, "filter"), optDate(args, "asOf"), optCurrency(args));
             case "folio_get_performance" -> {
                 QueryParams.Range range = optRange(args);
-                yield calculations.getPerformance(reqStr(args, "fileId"), optStr(args, "filter"),
+                yield reports(args).getPerformance(reqStr(args, "fileId"), optStr(args, "filter"),
                     range.from(), range.to(), optCurrency(args));
             }
             case "folio_get_performance_calculation" -> {
                 QueryParams.Range range = optRange(args);
-                yield calculations.getPerformanceCalculation(reqStr(args, "fileId"), optStr(args, "filter"),
+                yield reports(args).getPerformanceCalculation(reqStr(args, "fileId"), optStr(args, "filter"),
                     range.from(), range.to(), optCurrency(args));
             }
             case "folio_get_monthly_returns" -> {
                 QueryParams.Range range = optRange(args);
-                yield calculations.getMonthlyReturns(reqStr(args, "fileId"), optStr(args, "filter"),
+                yield reports(args).getMonthlyReturns(reqStr(args, "fileId"), optStr(args, "filter"),
                     range.from(), range.to(), optCurrency(args));
             }
             case "folio_list_contributors" -> {
                 QueryParams.Range range = optRange(args);
-                yield calculations.getContributors(reqStr(args, "fileId"), optStr(args, "filter"),
+                yield reports(args).getContributors(reqStr(args, "fileId"), optStr(args, "filter"),
                     range.from(), range.to(), optCurrency(args));
             }
             case "folio_get_instrument" -> {
                 QueryParams.Range range = optRange(args);
-                yield calculations.getInstrumentDetail(reqStr(args, "fileId"), reqStr(args, "uuid"),
+                yield reports(args).getInstrumentDetail(reqStr(args, "fileId"), reqStr(args, "uuid"),
                     optStr(args, "filter"), range.from(), range.to(), optCurrency(args));
             }
             case "folio_list_dividends" -> {
@@ -258,12 +258,12 @@ public class McpRoutes {
             }
             case "folio_get_taxonomy_history" -> {
                 QueryParams.Range range = optRange(args);
-                yield calculations.getTaxonomyHistory(reqStr(args, "fileId"), reqStr(args, "taxonomyId"),
+                yield reports(args).getTaxonomyHistory(reqStr(args, "fileId"), reqStr(args, "taxonomyId"),
                     optStr(args, "filter"), range.from(), range.to(), optCurrency(args));
             }
             case "folio_create_file" -> writeService.createFile(reqStr(args, "name"), optStr(args, "baseCurrency"),
                 optStr(args, "format"), optStr(args, "source", "mcp"));
-            case "folio_list_watchlists" -> calculations.getWatchlists(reqStr(args, "fileId"));
+            case "folio_list_watchlists" -> reports(args).getWatchlists(reqStr(args, "fileId"));
             case "folio_list_reporting_periods" -> calculations.getReportingPeriods(reqStr(args, "fileId"));
             case "folio_list_plans" -> calculations.getPlans(reqStr(args, "fileId"));
             case "folio_list_attributes" -> calculations.getAttributes(reqStr(args, "fileId"));
@@ -471,13 +471,13 @@ public class McpRoutes {
         List<Map<String, Object>> tools = new ArrayList<>();
         tools.add(tool("folio_list_files", "List all discovered Portfolio Performance files.", objSchema(Map.of(), List.of())));
         tools.add(tool("folio_list_accounts", "List depots (portfolios) and cash accounts in a file.",
-            objSchema(Map.of("fileId", strProp("Portfolio file ID"), "asOf", strProp("ISO date YYYY-MM-DD"), "currency", strProp("ISO currency")), List.of("fileId"))));
+            objSchema(withProps(Map.of("fileId", strProp("Portfolio file ID"), "asOf", strProp("ISO date YYYY-MM-DD"), "currency", strProp("ISO currency")), "prices", pricesProp()), List.of("fileId"))));
         tools.add(tool("folio_get_ledger", "Statement of one cash account (balance + transactions with running balance) or depot (current positions + transactions), newest first. Use it to reconcile Folio against a real broker account.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID"), "uuid", strProp("Account or depot UUID from folio_list_accounts"), "asOf", strProp("ISO date YYYY-MM-DD"), "currency", strProp("ISO reporting currency"), "limit", intProp("Page size 1-1000 (default 100)"), "offset", intProp("Rows to skip (default 0)")), List.of("fileId", "uuid"))));
         tools.add(tool("folio_list_holdings", "List open (and optionally closed) holdings and cash accounts.",
-            objSchema(Map.of("fileId", strProp("Portfolio file ID"), "filter", strProp(FILTER_DOC), "asOf", strProp("ISO date YYYY-MM-DD (default today)"), "currency", strProp("ISO reporting currency"), "includeClosed", boolProp("Include closed positions")), List.of("fileId"))));
+            objSchema(withProps(Map.of("fileId", strProp("Portfolio file ID"), "filter", strProp(FILTER_DOC), "asOf", strProp("ISO date YYYY-MM-DD (default today)"), "currency", strProp("ISO reporting currency"), "includeClosed", boolProp("Include closed positions")), "prices", pricesProp()), List.of("fileId"))));
         tools.add(tool("folio_get_overview", "Get portfolio KPIs (total value, gain, TTWROR, IRR) and allocation summary.",
-            objSchema(Map.of("fileId", strProp("Portfolio file ID"), "filter", strProp(FILTER_DOC), "from", strProp("Start date"), "to", strProp("End date"), "currency", strProp("ISO currency")), List.of("fileId"))));
+            objSchema(withProps(Map.of("fileId", strProp("Portfolio file ID"), "filter", strProp(FILTER_DOC), "from", strProp("Start date"), "to", strProp("End date"), "currency", strProp("ISO currency")), "prices", pricesProp()), List.of("fileId"))));
         tools.add(tool("folio_list_transactions", "List paginated, filterable, sortable transactions.",
             objSchema(withProps(periodProps(),
                 "type", strProp("Comma-separated transaction types (or an array), e.g. BUY,SELL"),
@@ -489,6 +489,7 @@ public class McpRoutes {
                 "offset", intProp("Rows to skip (default 0)")), List.of("fileId"))));
         tools.add(tool("folio_list_trades", "List matched FIFO trades with P&L, return %, IRR, and holding period.",
             objSchema(withProps(Map.of(),
+                "prices", pricesProp(),
                 "fileId", strProp("Portfolio file ID"),
                 "filter", strProp(FILTER_DOC),
                 "currency", strProp("ISO reporting currency"),
@@ -499,28 +500,28 @@ public class McpRoutes {
         tools.add(tool("folio_list_instruments", "List full metadata for all securities (identifiers, quote feeds, URLs, price counts, taxonomy paths).",
             objSchema(Map.of("fileId", strProp("Portfolio file ID"), "includeRetired", boolProp("Include retired instruments (default true)")), List.of("fileId"))));
         tools.add(tool("folio_list_taxonomies", "List all taxonomies and full category trees (including empty categories with 0 value) with valid taxonomyId and categoryId values.",
-            objSchema(Map.of("fileId", strProp("Portfolio file ID"), "filter", strProp(FILTER_DOC), "asOf", strProp("ISO date"), "currency", strProp("ISO currency")), List.of("fileId"))));
+            objSchema(withProps(Map.of("fileId", strProp("Portfolio file ID"), "filter", strProp(FILTER_DOC), "asOf", strProp("ISO date"), "currency", strProp("ISO currency")), "prices", pricesProp()), List.of("fileId"))));
         tools.add(tool("folio_get_performance", "Performance over a period: TTWROR, IRR, absolute gain, max drawdown, volatility and the daily series. Same as GET /performance.",
-            objSchema(periodProps(), List.of("fileId"))));
+            objSchema(withProp(periodProps(), "prices", pricesProp()), List.of("fileId"))));
         tools.add(tool("folio_get_performance_calculation", "How the initial value of a period became the final value: unrealized and realized gains, earnings, fees, taxes, currency gains and transfers, each with the securities or bookings behind it. Same as GET /performance/calculation.",
-            objSchema(periodProps(), List.of("fileId"))));
+            objSchema(withProp(periodProps(), "prices", pricesProp()), List.of("fileId"))));
         tools.add(tool("folio_get_monthly_returns", "Returns (TTWROR) per calendar month and year. The first and last month of the period count in full. Same as GET /performance/monthly.",
-            objSchema(periodProps(), List.of("fileId"))));
+            objSchema(withProp(periodProps(), "prices", pricesProp()), List.of("fileId"))));
         tools.add(tool("folio_list_contributors", "Gain and TTWROR of every security in a period, best first, plus the gain that belongs to no security. Same as GET /performance/contributors.",
-            objSchema(periodProps(), List.of("fileId"))));
+            objSchema(withProp(periodProps(), "prices", pricesProp()), List.of("fileId"))));
         tools.add(tool("folio_get_instrument", "Everything about one security: master data, position and gains, price history, transactions and events. Same as GET /instruments/{uuid}.",
-            objSchema(withProp(periodProps(), "uuid", strProp("Security UUID")), List.of("fileId", "uuid"))));
+            objSchema(withProps(periodProps(), "prices", pricesProp(), "uuid", strProp("Security UUID")), List.of("fileId", "uuid"))));
         tools.add(tool("folio_list_dividends", "Dividends and interest per period, per security and per month/year. Same as GET /dividends.",
             objSchema(periodProps(), List.of("fileId"))));
         tools.add(tool("folio_get_taxonomy_history", "Value of each category of one taxonomy over time. Same as GET /taxonomies/{taxonomyId}/history.",
-            objSchema(withProp(periodProps(), "taxonomyId", strProp("Taxonomy id")), List.of("fileId", "taxonomyId"))));
+            objSchema(withProps(periodProps(), "prices", pricesProp(), "taxonomyId", strProp("Taxonomy id")), List.of("fileId", "taxonomyId"))));
         tools.add(tool("folio_create_file", "Create a new, empty portfolio file in the data folder and return its file id. Then build it with folio_apply_changes (accounts, depots, securities, transactions).",
             objSchema(Map.of("name", strProp("File name without extension, e.g. 'Family'"),
                 "baseCurrency", strProp("ISO 4217 base currency (default EUR)"),
                 "format", strProp("portfolio (PP binary, default) or xml"),
                 "source", strProp("Audit source label (default mcp)")), List.of("name"))));
         tools.add(tool("folio_list_watchlists", "List watchlists (addressed by name) with their securities.",
-            objSchema(Map.of("fileId", strProp("Portfolio file ID")), List.of("fileId"))));
+            objSchema(withProps(Map.of("fileId", strProp("Portfolio file ID")), "prices", pricesProp()), List.of("fileId"))));
         tools.add(tool("folio_list_reporting_periods", "List the file's custom reporting periods (shared with PP desktop) with their from/to as of today; pass from/to to period-based tools.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID")), List.of("fileId"))));
         tools.add(tool("folio_list_plans", "List savings plans (addressed by name) with interval, amount, last and next execution.",
@@ -655,6 +656,10 @@ public class McpRoutes {
         return props;
     }
 
+    private static Map<String, Object> pricesProp() {
+        return enumProp("live: also use the quotes folio_get_live_quotes has loaded (default stored)", QueryParams.PRICES_VALUES);
+    }
+
     private static Map<String, Object> withProp(Map<String, Object> props, String name, Object schema) {
         return withProps(props, name, schema);
     }
@@ -756,6 +761,10 @@ public class McpRoutes {
         if (args == null || !args.has(field) || args.get(field).isNull()) return null;
         JsonNode node = args.get(field);
         return node.isTextual() || node.isNumber() ? node.asText() : node.toString();
+    }
+
+    private CalculationService reports(JsonNode args) {
+        return calculations.with(QueryParams.prices(argText(args, "prices")));
     }
 
     private static LocalDate optDate(JsonNode args, String field) {

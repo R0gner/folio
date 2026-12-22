@@ -38,6 +38,7 @@ import static dev.folio.api.QueryParams.FILTER;
 import static dev.folio.api.QueryParams.FROM;
 import static dev.folio.api.QueryParams.LIMIT;
 import static dev.folio.api.QueryParams.OFFSET;
+import static dev.folio.api.QueryParams.PRICES;
 import static dev.folio.api.QueryParams.TO;
 
 /**
@@ -82,8 +83,8 @@ public class PortfolioRoutes {
         api.get("/api/v1/files", FilesResponse.class, ctx -> new FilesResponse(registry.listFiles()));
 
         api.get("/api/v1/files/{id}/accounts", AccountsSummary.class, ctx ->
-            calculations.getAccounts(ctx.pathParam("id"), asOfOrTo(ctx), currency(ctx))
-        ).query(AS_OF, TO, CURRENCY);
+            reports(ctx).getAccounts(ctx.pathParam("id"), asOfOrTo(ctx), currency(ctx))
+        ).query(AS_OF, TO, CURRENCY, PRICES);
 
         api.get("/api/v1/files/{id}/accounts/{uuid}/ledger", LedgerReport.class, ctx -> {
             String id = ctx.pathParam("id");
@@ -97,42 +98,42 @@ public class PortfolioRoutes {
 
         api.get("/api/v1/files/{id}/overview", OverviewReport.class, ctx -> {
             QueryParams.Range range = range(ctx);
-            return calculations.getOverview(ctx.pathParam("id"), ctx.queryParam("filter"), range.from(), range.to(),
+            return reports(ctx).getOverview(ctx.pathParam("id"), ctx.queryParam("filter"), range.from(), range.to(),
                 currency(ctx));
-        }).query(FILTER, FROM, TO, CURRENCY);
+        }).query(FILTER, FROM, TO, CURRENCY, PRICES);
 
         api.get("/api/v1/files/{id}/holdings", HoldingsReport.class, ctx -> {
             boolean includeZero = "true".equalsIgnoreCase(ctx.queryParam("includeZero"))
                 || "true".equalsIgnoreCase(ctx.queryParam("includeClosed"));
-            return calculations.getHoldings(ctx.pathParam("id"), ctx.queryParam("filter"), asOfOrTo(ctx),
+            return reports(ctx).getHoldings(ctx.pathParam("id"), ctx.queryParam("filter"), asOfOrTo(ctx),
                 currency(ctx), includeZero);
-        }).query(FILTER, AS_OF, TO, CURRENCY,
+        }).query(FILTER, AS_OF, TO, CURRENCY, PRICES,
             ApiParam.bool("includeZero", "Include closed positions (shares 0)"),
             ApiParam.bool("includeClosed", "Alias of includeZero"));
 
         api.get("/api/v1/files/{id}/performance", PerformanceReport.class, ctx -> {
             QueryParams.Range range = range(ctx);
-            return calculations.getPerformance(ctx.pathParam("id"), ctx.queryParam("filter"), range.from(), range.to(),
+            return reports(ctx).getPerformance(ctx.pathParam("id"), ctx.queryParam("filter"), range.from(), range.to(),
                 currency(ctx));
-        }).query(FILTER, FROM, TO, CURRENCY);
+        }).query(FILTER, FROM, TO, CURRENCY, PRICES);
 
         api.get("/api/v1/files/{id}/performance/calculation", PerformanceCalculation.class, ctx -> {
             QueryParams.Range range = range(ctx);
-            return calculations.getPerformanceCalculation(ctx.pathParam("id"), ctx.queryParam("filter"), range.from(),
+            return reports(ctx).getPerformanceCalculation(ctx.pathParam("id"), ctx.queryParam("filter"), range.from(),
                 range.to(), currency(ctx));
-        }).query(FILTER, FROM, TO, CURRENCY);
+        }).query(FILTER, FROM, TO, CURRENCY, PRICES);
 
         api.get("/api/v1/files/{id}/performance/monthly", MonthlyReturnsReport.class, ctx -> {
             QueryParams.Range range = range(ctx);
-            return calculations.getMonthlyReturns(ctx.pathParam("id"), ctx.queryParam("filter"), range.from(), range.to(),
+            return reports(ctx).getMonthlyReturns(ctx.pathParam("id"), ctx.queryParam("filter"), range.from(), range.to(),
                 currency(ctx));
-        }).query(FILTER, FROM, TO, CURRENCY);
+        }).query(FILTER, FROM, TO, CURRENCY, PRICES);
 
         api.get("/api/v1/files/{id}/performance/contributors", ContributorsReport.class, ctx -> {
             QueryParams.Range range = range(ctx);
-            return calculations.getContributors(ctx.pathParam("id"), ctx.queryParam("filter"), range.from(), range.to(),
+            return reports(ctx).getContributors(ctx.pathParam("id"), ctx.queryParam("filter"), range.from(), range.to(),
                 currency(ctx));
-        }).query(FILTER, FROM, TO, CURRENCY);
+        }).query(FILTER, FROM, TO, CURRENCY, PRICES);
 
         api.get("/api/v1/files/{id}/instruments", InstrumentsListReport.class, ctx -> {
             boolean includeRetired = !"false".equalsIgnoreCase(ctx.queryParam("includeRetired"));
@@ -141,9 +142,9 @@ public class PortfolioRoutes {
 
         api.get("/api/v1/files/{id}/instruments/{uuid}", InstrumentDetail.class, ctx -> {
             QueryParams.Range range = range(ctx);
-            return calculations.getInstrumentDetail(ctx.pathParam("id"), ctx.pathParam("uuid"), ctx.queryParam("filter"),
+            return reports(ctx).getInstrumentDetail(ctx.pathParam("id"), ctx.pathParam("uuid"), ctx.queryParam("filter"),
                 range.from(), range.to(), currency(ctx));
-        }).query(FILTER, FROM, TO, CURRENCY);
+        }).query(FILTER, FROM, TO, CURRENCY, PRICES);
 
         api.get("/api/v1/files/{id}/dividends", DividendsReport.class, ctx -> {
             QueryParams.Range range = range(ctx);
@@ -152,7 +153,7 @@ public class PortfolioRoutes {
         }).query(FILTER, FROM, TO, CURRENCY);
 
         api.get("/api/v1/files/{id}/watchlists", WatchlistsReport.class,
-            ctx -> calculations.getWatchlists(ctx.pathParam("id")));
+            ctx -> reports(ctx).getWatchlists(ctx.pathParam("id"))).query(PRICES);
         api.get("/api/v1/files/{id}/reporting-periods", ReportingPeriodsReport.class,
             ctx -> calculations.getReportingPeriods(ctx.pathParam("id")));
         api.get("/api/v1/files/{id}/plans", PlansReport.class, ctx -> calculations.getPlans(ctx.pathParam("id")));
@@ -160,14 +161,14 @@ public class PortfolioRoutes {
             ctx -> calculations.getAttributes(ctx.pathParam("id")));
 
         api.get("/api/v1/files/{id}/taxonomies", TaxonomiesReport.class, ctx ->
-            calculations.getTaxonomies(ctx.pathParam("id"), ctx.queryParam("filter"), asOfOrTo(ctx), currency(ctx))
-        ).query(FILTER, AS_OF, TO, CURRENCY);
+            reports(ctx).getTaxonomies(ctx.pathParam("id"), ctx.queryParam("filter"), asOfOrTo(ctx), currency(ctx))
+        ).query(FILTER, AS_OF, TO, CURRENCY, PRICES);
 
         api.get("/api/v1/files/{id}/taxonomies/{taxonomyId}/history", TaxonomyHistoryReport.class, ctx -> {
             QueryParams.Range range = range(ctx);
-            return calculations.getTaxonomyHistory(ctx.pathParam("id"), ctx.pathParam("taxonomyId"),
+            return reports(ctx).getTaxonomyHistory(ctx.pathParam("id"), ctx.pathParam("taxonomyId"),
                 ctx.queryParam("filter"), range.from(), range.to(), currency(ctx));
-        }).query(FILTER, FROM, TO, CURRENCY);
+        }).query(FILTER, FROM, TO, CURRENCY, PRICES);
 
         api.get("/api/v1/files/{id}/transactions", TransactionsPage.class, ctx -> {
             String id = ctx.pathParam("id");
@@ -195,9 +196,9 @@ public class PortfolioRoutes {
             String status = QueryParams.lowerEnum("status", ctx.queryParam("status"), "all", QueryParams.TRADE_STATUS);
             String sortBy = QueryParams.exactEnum("sortBy", ctx.queryParam("sortBy"), "entryDate", QueryParams.TRADE_SORT_BY);
             String sortDir = QueryParams.lowerEnum("sortDir", ctx.queryParam("sortDir"), "desc", QueryParams.SORT_DIR);
-            return calculations.getTrades(ctx.pathParam("id"), ctx.queryParam("filter"), currency(ctx), status,
+            return reports(ctx).getTrades(ctx.pathParam("id"), ctx.queryParam("filter"), currency(ctx), status,
                 ctx.queryParam("security"), sortBy, sortDir);
-        }).query(FILTER, CURRENCY,
+        }).query(FILTER, CURRENCY, PRICES,
             ApiParam.oneOf("status", "Trade status", QueryParams.TRADE_STATUS, "all"),
             ApiParam.string("security", "Only trades of this security UUID"),
             ApiParam.oneOf("sortBy", "Sort field", QueryParams.TRADE_SORT_BY, "entryDate"),
@@ -210,6 +211,10 @@ public class PortfolioRoutes {
             }
             return quoteUpdates.refreshFile(ctx.pathParam("id"), ctx.queryParam("source"));
         }).query(ApiParam.string("source", "Who asked, recorded in the activity log (default api)"));
+    }
+
+    private CalculationService reports(Context ctx) {
+        return calculations.with(QueryParams.prices(ctx.queryParam("prices")));
     }
 
     /** {@code asOf}, or {@code to} as its alias. */
