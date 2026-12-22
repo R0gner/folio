@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Check, Landmark, Layers, Plus, Trash2, X } from 'lucide-react';
+import { ArrowUpDown, Check, Copy, Landmark, Layers, Plus, Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Change, StructureAssignment, StructureCategory, StructureTaxonomy } from '@/api/types';
 import { EditorPane, MaskLayout, NoteField } from '@/components/maintenance/MaskLayout';
 import { AssignVehiclesSheet, QuickAssignUnassignedSheet } from '@/components/maintenance/TaxonomyAssignSheets';
+import { CategoryOrderSheet, TaxonomyOrderSheet } from '@/components/maintenance/TaxonomyOrderSheets';
 import { TaxonomyTree } from '@/components/maintenance/TaxonomyTree';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -20,9 +21,11 @@ import { PagedList } from '@/components/ui/PagedList';
 import { ListSkeleton, MutationError, QueryState } from '@/components/ui/QueryState';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
 import { Snackbar } from '@/components/ui/Snackbar';
+import { Switch } from '@/components/ui/Switch';
 import { useBack } from '@/hooks/useAppNavigation';
 import { useDraft } from '@/hooks/useDraft';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { usePageActions } from '@/hooks/usePageActions';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import {
   useAccountsQuery,
@@ -35,7 +38,9 @@ import {
 import { FROM_DESKTOP } from '@/lib/breakpoints';
 import { cn } from '@/lib/cn';
 import { COLOR_PALETTE, contrastInkFor, normalizeHex } from '@/lib/color';
-import { dataTaxonomyPath } from '@/lib/routes';
+import { freeName } from '@/lib/dashboards';
+import type { PageAction } from '@/lib/pageActions';
+import { dataTaxonomyPath, newTaxonomyPath } from '@/lib/routes';
 import {
   buildSetCategoryAssignmentChange,
   buildVehicleAssignmentsMap,
@@ -69,6 +74,8 @@ const TEMPLATES = [
   'security-type',
 ] as const;
 const EMPTY = '__empty';
+const COPY = 'copy:';
+const MAX_NAME = 200;
 /** Legacy `?category=__taxonomy` deep link: redirects cleanly into inline title edit mode. */
 const TAXONOMY_LEGACY = '__taxonomy';
 
@@ -127,6 +134,7 @@ export function DataTaxonomiesPage() {
   const [editingTitle, setEditingTitle] = useState(false);
   const [deleteTaxOpen, setDeleteTaxOpen] = useState(false);
   const [quickAssignOpen, setQuickAssignOpen] = useState(false);
+  const [orderOpen, setOrderOpen] = useState(false);
   const [confirmTreeDelete, setConfirmTreeDelete] = useState<FlatCategory | null>(null);
   const [pendingUndoDelete, setPendingUndoDelete] = useState<{ taxonomyId: string; id: string; name: string } | null>(
     null,
@@ -184,18 +192,37 @@ export function DataTaxonomiesPage() {
     }
   }, [rawCategory, target, writeLock, navigate]);
 
+  const taxonomyCount = structure.data?.taxonomies.length ?? 0;
+  const pageActions = useMemo<PageAction[]>(() => {
+    if (writeLock || target === NEW) return [];
+    if (target) {
+      return [{ id: 'copy', label: t('data.taxonomies.copy'), icon: Copy, onSelect: () => navigate(newTaxonomyPath(target)) }];
+    }
+    return taxonomyCount > 1
+      ? [{ id: 'reorder', label: t('data.taxonomies.reorder'), icon: ArrowUpDown, onSelect: () => setOrderOpen(true) }]
+      : [];
+  }, [writeLock, target, taxonomyCount, t, navigate]);
+  usePageActions(pageActions);
+
   const commitUndoDelete = useCallback(() => {
     flushPendingViaMutation();
   }, [flushPendingViaMutation]);
 
   if (!target) {
-    return <TaxonomiesOverview structure={structure} writeLock={writeLock} />;
+    return (
+      <>
+        <TaxonomiesOverview structure={structure} writeLock={writeLock} />
+        <TaxonomyOrderSheet open={orderOpen} onOpenChange={setOrderOpen} taxonomies={structure.data?.taxonomies ?? []} />
+      </>
+    );
   }
 
   if (target === NEW) {
     return (
       <Page className="md:max-w-3xl">
         <NewTaxonomyForm
+          taxonomies={structure.data?.taxonomies ?? []}
+          from={params.get('from')}
           onCreated={(id) => navigate(dataTaxonomyPath(id), { replace: true })}
           onCancel={back}
         />
@@ -325,6 +352,7 @@ export function DataTaxonomiesPage() {
                   onRequestDelete={handleRequestTreeDelete}
                   onMove={handleMove}
                   onOpenQuickAssign={() => setQuickAssignOpen(true)}
+                  onSort={() => setOrderOpen(true)}
                 />
               }
               editor={
@@ -345,6 +373,8 @@ export function DataTaxonomiesPage() {
             />
 
             {!category && !writeLock && <FabSpacer />}
+
+            <CategoryOrderSheet open={orderOpen} onOpenChange={setOrderOpen} taxonomy={currentTaxonomy} flat={flat} />
 
             <QuickAssignUnassignedSheet
               open={quickAssignOpen}
@@ -443,28 +473,25 @@ function TaxonomiesOverview({
   writeLock: string | undefined;
 }) {
   const { t } = useTranslation();
-  const { locale } = usePortfolio();
   const navigate = useNavigate();
   const deleteMutation = useDataChangesMutation();
   const [deleteTarget, setDeleteTarget] = useState<StructureTaxonomy | null>(null);
 
   const rows = useMemo<TaxonomyOverviewRow[]>(() => {
     const list = structure.data?.taxonomies ?? [];
-    return [...list]
-      .sort((a, b) => a.name.localeCompare(b.name, locale))
-      .map((taxonomy) => {
-        const flat = flattenCategories(taxonomy.categories);
-        const assignedUuids = new Set<string>();
-        for (const item of flat) {
-          for (const a of item.node.assignments) assignedUuids.add(a.uuid);
-        }
-        return {
-          taxonomy,
-          categoryCount: flat.length,
-          assignedCount: assignedUuids.size,
-        };
-      });
-  }, [structure.data, locale]);
+    return list.map((taxonomy) => {
+      const flat = flattenCategories(taxonomy.categories);
+      const assignedUuids = new Set<string>();
+      for (const item of flat) {
+        for (const a of item.node.assignments) assignedUuids.add(a.uuid);
+      }
+      return {
+        taxonomy,
+        categoryCount: flat.length,
+        assignedCount: assignedUuids.size,
+      };
+    });
+  }, [structure.data]);
 
   return (
     <Page>
@@ -637,11 +664,28 @@ function TaxonomyStatusPills({
   );
 }
 
-function NewTaxonomyForm({ onCreated, onCancel }: { onCreated: (id: string) => void; onCancel: () => void }) {
+function NewTaxonomyForm({
+  taxonomies,
+  from,
+  onCreated,
+  onCancel,
+}: {
+  taxonomies: readonly StructureTaxonomy[];
+  /** Id of the classification to copy, preselected. */
+  from: string | null;
+  onCreated: (id: string) => void;
+  onCancel: () => void;
+}) {
   const { t } = useTranslation();
   const mutation = useDataChangesMutation();
-  const [name, setName] = useState('');
-  const [template, setTemplate] = useState<string>(EMPTY);
+  const [typedName, setName] = useState<string | null>(null);
+  const [chosen, setTemplate] = useState<string | null>(null);
+  const template = chosen ?? (taxonomies.some((x) => x.id === from) ? COPY + from : EMPTY);
+  const copied = taxonomies.find((x) => COPY + x.id === template);
+  const suggested = copied
+    ? freeName(t('data.taxonomies.copyName', { name: copied.name }), taxonomies.map((x) => x.name), MAX_NAME)
+    : '';
+  const name = typedName ?? suggested;
   return (
     <EditorPane
       formId="taxonomy-new"
@@ -651,16 +695,18 @@ function NewTaxonomyForm({ onCreated, onCancel }: { onCreated: (id: string) => v
       draft={null}
       dirty={Boolean(name.trim()) || template !== EMPTY}
       saving={mutation.isPending}
-      canSave={Boolean(name.trim()) || template !== EMPTY}
+      canSave={Boolean(name.trim()) || (template !== EMPTY && !copied)}
       mutation={mutation}
       onDiscard={onCancel}
       onSubmit={() =>
         mutation.mutate(
           [
-            {
-              op: 'taxonomy.create',
-              input: { name: name.trim() || undefined, template: template === EMPTY ? undefined : template },
-            },
+            copied
+              ? { op: 'taxonomy.copy', input: { id: copied.id, name: name.trim() } }
+              : {
+                  op: 'taxonomy.create',
+                  input: { name: name.trim() || undefined, template: template === EMPTY ? undefined : template },
+                },
           ],
           { onSuccess: (res) => res.results[0]?.uuid && onCreated(res.results[0].uuid) },
         )
@@ -679,15 +725,20 @@ function NewTaxonomyForm({ onCreated, onCancel }: { onCreated: (id: string) => v
                   {t(`data.taxonomies.templates.${id}`)}
                 </SelectItem>
               ))}
+              {taxonomies.map((x) => (
+                <SelectItem key={x.id} value={COPY + x.id}>
+                  {t('data.taxonomies.copyOf', { name: x.name })}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         )}
       </FormField>
       <FormField
         label={t('data.taxonomies.name')}
-        hint={template !== EMPTY ? t('data.taxonomies.nameFromTemplate') : undefined}
+        hint={template !== EMPTY && !copied ? t('data.taxonomies.nameFromTemplate') : undefined}
       >
-        {(f) => <Input {...f} autoFocus value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />}
+        {(f) => <Input {...f} autoFocus value={name} maxLength={MAX_NAME} onChange={(e) => setName(e.target.value)} />}
       </FormField>
     </EditorPane>
   );
@@ -851,6 +902,9 @@ function CategoryEditor({
     const change = buildSetCategoryAssignmentChange(taxonomy.id, flat, categoryId, vehicleUuid, null);
     assignMutation.mutate([change]);
   };
+
+  const handleUseForRebalancing = (uuid: string, used: boolean) =>
+    assignMutation.mutate([{ op: 'taxonomy.setRebalancing', input: { taxonomyId: taxonomy.id, vehicles: [{ uuid, used }] } }]);
 
   return (
     <>
@@ -1139,10 +1193,14 @@ function CategoryEditor({
                       busy={assignMutation.isPending}
                       onCommitShare={(w) => handleUpdateVehicleShare(assignment.uuid, w)}
                       onRemove={() => handleRemoveVehicle(assignment.uuid)}
+                      onUseForRebalancing={(used) => handleUseForRebalancing(assignment.uuid, used)}
                     />
                   );
                 })}
               </ul>
+            )}
+            {node.assignments.length > 0 && (
+              <p className="text-xs text-fg-muted">{t('data.taxonomies.useForRebalancingHint')}</p>
             )}
           </div>
         )}
@@ -1203,6 +1261,7 @@ function AssignedVehicleRow({
   busy,
   onCommitShare,
   onRemove,
+  onUseForRebalancing,
 }: {
   assignment: StructureAssignment;
   sublabel?: string;
@@ -1212,6 +1271,7 @@ function AssignedVehicleRow({
   busy: boolean;
   onCommitShare: (weight: number) => void;
   onRemove: () => void;
+  onUseForRebalancing: (used: boolean) => void;
 }) {
   const { t } = useTranslation();
   const { locale } = usePortfolio();
@@ -1309,6 +1369,15 @@ function AssignedVehicleRow({
           {t('data.taxonomies.shareRangeError', { max: toPercent(maxAllowed, locale) })}
         </p>
       )}
+      <div role="group" aria-label={assignment.name}>
+        <Switch
+          checked={assignment.usedForRebalancing}
+          disabled={readOnly || busy}
+          onCheckedChange={onUseForRebalancing}
+          label={t('data.taxonomies.useForRebalancing')}
+          className="w-full justify-between"
+        />
+      </div>
     </li>
   );
 }

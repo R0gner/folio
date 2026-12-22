@@ -221,7 +221,12 @@ class WritePropertiesTest {
                 change("taxonomy.create", "$t", fields("name", "Taxonomy " + s.security())),
                 change("category.create", "$c", fields("taxonomyId", "$t", "name", "Category")),
                 change("taxonomy.assign", null, fields("taxonomyId", "$t", "assignments", List.of(fields(
-                    "uuid", pick(securities, s.security()), "categories", List.of(fields("categoryId", "$c")))))));
+                    "uuid", pick(securities, s.security()), "categories", List.of(fields("categoryId", "$c")))))),
+                change("taxonomy.setRebalancing", null, fields("taxonomyId", "$t", "vehicles", List.of(fields(
+                    "uuid", pick(securities, s.security()), "used", false)))),
+                change("category.create", null, fields("taxonomyId", "$t", "name", "A category")),
+                change("category.sort", null, fields("taxonomyId", "$t", "by", "NAME")),
+                change("taxonomy.copy", null, fields("id", "$t", "name", "Copy " + s.security())));
             case Invalid s -> invalid(s.kind(), accounts, securities);
             case Undo u -> throw new IllegalArgumentException("undo is not a changeset");
         };

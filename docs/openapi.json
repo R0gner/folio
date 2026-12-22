@@ -13926,13 +13926,17 @@
           "weight" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "usedForRebalancing" : {
+            "type" : "boolean"
           }
         },
         "required" : [
           "uuid",
           "name",
           "kind",
-          "weight"
+          "weight",
+          "usedForRebalancing"
         ]
       },
       "StructureCategory" : {

@@ -1969,9 +1969,14 @@ Response `200`:
 | `taxonomy.create` | `name` (unique), optional `template` (PP template id: `assetclasses`, `industry-gics`, `industry-gics-1st-level`, `industry-simple`, `kommer`, `regions`, `regions-msci`, `security-type`); result lists all categories with ids |
 | `taxonomy.update` | `id`, `name` |
 | `taxonomy.delete` | `id` (tree and assignments) |
+| `taxonomy.copy` | `id`, `name` (unique); categories, target weights, assignments and the rebalancing switches, with new ids, at the end of the list |
+| `taxonomy.reorder` | `ids` (every taxonomy once, in display order) |
+| `taxonomy.setRebalancing` | `taxonomyId`, `vehicles[]` (`uuid` of an assigned security or cash account, `used`). PP's "Used for rebalancing": `false` = no trade is suggested, the value still counts; holds for all categories of the taxonomy |
 | `category.create` | `taxonomyId`, `parentId` (omitted = top level), `name` (unique among siblings), `color` (`#RRGGBB`), `note`, `weight` (target within parent, 0..10000; default what the siblings leave of 10000, as in PP), `position` |
 | `category.update` | `taxonomyId`, `id` + any of `name`, `color`, `note`, `weight`, `parentId` (move; taxonomy id = top level), `position` |
 | `category.delete` | `taxonomyId`, `id` (sub-categories go with it; their securities/accounts become unassigned) |
+| `category.reorder` | `taxonomyId`, `parentId` (omitted = top level), `ids` (every direct sub-category once, in display order); assignments beside them keep their places |
+| `category.sort` | `taxonomyId`, `parentId` (omitted = top level), `by` (`NAME` or `VALUE`: today's value of the whole file, largest first), `recursive` (default `true`). PP's "Sort by type, name / actual value": sub-categories first, then the assignments |
 | `taxonomy.assign` | `taxonomyId`, `assignments[]` (`uuid` of a security or cash account, `categories[]` of `categoryId` + `weight` 1..10000, default 10000). Replaces that security's/account's categories in this taxonomy; empty list unassigns |
 | `watchlist.create` | `name` (unique; watchlists are addressed by name and a `ref` binds to it), `securityUuids[]`, `columns[]` |
 | `watchlist.update` | `name`, `newName`, `securityUuids[]` (replace), `add[]`, `remove[]`, `columns[]` (table columns in order: `price`, `change:1D`, `change:1W`, `change:1M`, `change:3M`, `change:6M`, `change:YTD`, `change:1Y`, `change:3Y`, `change:5Y`; stored in the file's settings as configuration set `folio-watchlist-columns`, one entry per list, carried along by rename and removed by delete; PP desktop ignores it) |
