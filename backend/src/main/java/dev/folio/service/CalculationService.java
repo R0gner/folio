@@ -245,12 +245,22 @@ public class CalculationService {
             client -> adapter.computeTaxonomies(fileId, client, filter, asOf, currency));
     }
 
+    public RebalancingReport getRebalancing(String fileId, String taxonomyId, String filter, LocalDate asOf, String currency) {
+        return computeCached(fileId, "rebalancing", filter, null, asOf, currency, taxonomyId,
+            client -> adapter.computeRebalancing(fileId, client, taxonomyId, filter, asOf, currency)
+                .orElseThrow(() -> taxonomyNotFound(fileId, taxonomyId)));
+    }
+
+    private static PortfolioNotFoundException taxonomyNotFound(String fileId, String taxonomyId) {
+        return new PortfolioNotFoundException(ErrorCode.TAXONOMY_NOT_FOUND, java.util.Map.of("id", taxonomyId),
+            "No taxonomy with id '" + taxonomyId + "' in file '" + fileId + "'.");
+    }
+
     public TaxonomyHistoryReport getTaxonomyHistory(String fileId, String taxonomyId, String filter,
                                                     LocalDate from, LocalDate to, String currency) {
         return computeCached(fileId, "taxonomy-history", filter, from, to, currency, taxonomyId,
             client -> adapter.computeTaxonomyHistory(fileId, client, taxonomyId, filter, from, to, currency)
-                .orElseThrow(() -> new PortfolioNotFoundException(ErrorCode.TAXONOMY_NOT_FOUND,
-                    java.util.Map.of("id", taxonomyId), "No taxonomy with id '" + taxonomyId + "' in file '" + fileId + "'.")));
+                .orElseThrow(() -> taxonomyNotFound(fileId, taxonomyId)));
     }
 
     public TransactionsPage getTransactions(String fileId, String filter, LocalDate from, LocalDate to,

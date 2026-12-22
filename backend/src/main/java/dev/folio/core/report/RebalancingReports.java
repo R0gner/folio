@@ -1,0 +1,112 @@
+package dev.folio.core.report;
+
+import dev.folio.core.PpNumberUtil;
+import dev.folio.core.model.CoreModels.RebalancingCategory;
+import dev.folio.core.model.CoreModels.RebalancingPosition;
+import dev.folio.core.model.CoreModels.RebalancingReport;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import name.abuchen.portfolio.math.Rebalancer.RebalancingSolution;
+import name.abuchen.portfolio.model.Classification;
+import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.InvestmentVehicle;
+import name.abuchen.portfolio.model.Security;
+import name.abuchen.portfolio.model.Taxonomy;
+import name.abuchen.portfolio.money.CurrencyConverter;
+import name.abuchen.portfolio.money.Money;
+import name.abuchen.portfolio.money.Values;
+import name.abuchen.portfolio.snapshot.AssetPosition;
+import name.abuchen.portfolio.snapshot.ClientSnapshot;
+
+/** Target against actual value of every category of a taxonomy, and what to buy or sell to get there. */
+public final class RebalancingReports {
+
+    private static final Comparator<RebalancingPosition> POSITION_ORDER =
+        Comparator.comparing(RebalancingPosition::change, Comparator.nullsLast(Comparator.reverseOrder()))
+            .thenComparing(RebalancingPosition::name, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
+            .thenComparing(RebalancingPosition::uuid);
+
+    private RebalancingReports() {}
+
+    public static Optional<RebalancingReport> rebalancing(String fileId, Client rawClient, String taxonomyId,
+                                                          String filter, LocalDate asOf, String requestedCurrency) {
+        Taxonomy taxonomy = rawClient.getTaxonomy(taxonomyId);
+        if (taxonomy == null) return Optional.empty();
+        ReportScope scope = ReportScope.of(fileId, rawClient, filter, requestedCurrency);
+        LocalDate date = asOf != null ? asOf : LocalDate.now();
+        ClientSnapshot snapshot = ClientSnapshot.create(scope.client(), scope.converter(), date);
+        RebalancingModel model = new RebalancingModel(taxonomy, snapshot);
+        RebalancingModel.Category root = model.root();
+        return Optional.of(new RebalancingReport(fileId, scope.filter(), scope.currency(), date,
+            taxonomy.getId(), taxonomy.getName(),
+            PpNumberUtil.money(root.actual),
+            PpNumberUtil.money(snapshot.getMonetaryAssets().subtract(root.actual)),
+            weightsComplete(root),
+            root.children.stream().map(child -> category(child, root)).toList(),
+            positions(taxonomy, model.solution(), snapshot, scope.converter(), date)));
+    }
+
+    private static RebalancingCategory category(RebalancingModel.Category node, RebalancingModel.Category parent) {
+        Classification classification = node.classification;
+        return new RebalancingCategory(classification.getId(), classification.getName(), ReportSupport.colorOf(classification),
+            PpNumberUtil.weight(classification.getWeight() / (double) Classification.ONE_HUNDRED_PERCENT),
+            parent.actual.isZero() ? null
+                : PpNumberUtil.weight(node.actual.getAmount() / (double) parent.actual.getAmount()),
+            PpNumberUtil.money(node.target),
+            PpNumberUtil.money(node.actual),
+            PpNumberUtil.money(node.target.subtract(node.actual)),
+            weightsComplete(node),
+            node.children.stream().map(child -> category(child, node)).toList());
+    }
+
+    private static boolean weightsComplete(RebalancingModel.Category node) {
+        return node.children.isEmpty() || node.classification.getChildrenWeight() == Classification.ONE_HUNDRED_PERCENT;
+    }
+
+    /** One entry per security or account however many categories it is in: the solver finds one amount for each. */
+    private static List<RebalancingPosition> positions(Taxonomy taxonomy, RebalancingSolution solution,
+                                                       ClientSnapshot snapshot, CurrencyConverter converter, LocalDate date) {
+        Map<InvestmentVehicle, List<String>> categories = new LinkedHashMap<>();
+        collect(taxonomy.getRoot(), categories);
+
+        List<RebalancingPosition> positions = new ArrayList<>();
+        categories.forEach((vehicle, names) -> {
+            AssetPosition held = snapshot.getPositionsByVehicle().get(vehicle);
+            double value = held == null ? 0 : PpNumberUtil.money(held.getValuation());
+            boolean included = taxonomy.isUsedForRebalancing(vehicle);
+            Money change = included ? solution.getMoney(vehicle) : null;
+            if (value == 0 && (change == null || change.isZero())) return;
+            positions.add(new RebalancingPosition(
+                vehicle instanceof Security ? "SECURITY" : "ACCOUNT", vehicle.getUUID(), vehicle.getName(), names, value, included,
+                change == null ? null : PpNumberUtil.money(change),
+                change != null && vehicle instanceof Security security ? shares(security, change, converter, date) : null,
+                change == null || solution.isExact(vehicle),
+                change != null && solution.isAmbigous(vehicle)));
+        });
+        positions.sort(POSITION_ORDER);
+        return positions;
+    }
+
+    private static void collect(Classification node, Map<InvestmentVehicle, List<String>> categories) {
+        node.getAssignments().forEach(a -> {
+            List<String> names = categories.computeIfAbsent(a.getInvestmentVehicle(), v -> new ArrayList<>());
+            if (node.getParent() != null) names.add(node.getName());
+        });
+        node.getChildren().forEach(child -> collect(child, categories));
+    }
+
+    /** As PP's "delta shares" column; null without a currency or price. */
+    private static Double shares(Security security, Money change, CurrencyConverter converter, LocalDate date) {
+        String currency = security.getCurrencyCode();
+        if (currency == null) return null;
+        long price = security.getSecurityPrice(date).getValue();
+        if (price == 0) return null;
+        long amount = converter.with(currency).convert(date, change).getAmount();
+        return PpNumberUtil.shares(Math.round(amount * Values.Share.divider() * Values.Quote.dividerToMoney() / price));
+    }
+}

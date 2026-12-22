@@ -12,6 +12,7 @@ import dev.folio.core.report.InstrumentReports;
 import dev.folio.core.report.MonthlyReturnsReports;
 import dev.folio.core.report.PeriodReports;
 import dev.folio.core.report.PlanReports;
+import dev.folio.core.report.RebalancingReports;
 import dev.folio.core.report.SecurityPerformanceReports;
 import dev.folio.core.report.TaxonomyReports;
 import dev.folio.core.report.TradeReports;
@@ -196,6 +197,11 @@ public class PortfolioClientAdapter {
     public TaxonomiesReport computeTaxonomies(String fileId, Client client, String filter,
                                               LocalDate asOf, String currency) {
         return TaxonomyReports.taxonomies(fileId, client, filter, asOf, currency);
+    }
+
+    public Optional<RebalancingReport> computeRebalancing(String fileId, Client client, String taxonomyId,
+                                                           String filter, LocalDate asOf, String currency) {
+        return RebalancingReports.rebalancing(fileId, client, taxonomyId, filter, asOf, currency);
     }
 
     public Optional<TaxonomyHistoryReport> computeTaxonomyHistory(String fileId, Client client,

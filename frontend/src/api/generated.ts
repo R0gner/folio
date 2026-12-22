@@ -1452,6 +1452,46 @@ export interface QuoteSourcesStatus {
   prefsFile: PrefsFileStatus;
 }
 
+export interface RebalancingCategory {
+  id: string;
+  name: string;
+  color: string | null;
+  targetWeight: number;
+  actualWeight: number | null;
+  targetValue: number;
+  actualValue: number;
+  change: number;
+  weightsComplete: boolean;
+  children: RebalancingCategory[];
+}
+
+export interface RebalancingPosition {
+  kind: 'SECURITY' | 'ACCOUNT';
+  uuid: string;
+  name: string;
+  categories: string[];
+  value: number;
+  included: boolean;
+  change: number | null;
+  changeShares: number | null;
+  exact: boolean;
+  ambiguous: boolean;
+}
+
+export interface RebalancingReport {
+  fileId: string;
+  filter: string;
+  currency: string;
+  asOf: IsoDate;
+  taxonomyId: string;
+  taxonomyName: string;
+  totalValue: number;
+  unassignedValue: number;
+  weightsComplete: boolean;
+  categories: RebalancingCategory[];
+  positions: RebalancingPosition[];
+}
+
 export interface ReconcileRequest {
   portfolioUuid?: string;
   accountUuid?: string;
