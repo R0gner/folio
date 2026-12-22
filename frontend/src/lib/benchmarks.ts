@@ -1,3 +1,6 @@
+import type { IsoDate } from '@/api/types';
+import { isoDateDayNumber } from './dates';
+
 /** Comparison lines beside the accent-coloured portfolio, in this order; checked for colour blindness in both themes. */
 export const BENCHMARK_COLORS = ['#d97706', '#0ea5a5', '#be185d'] as const;
 
@@ -29,4 +32,12 @@ export function assignSlots(uuids: readonly string[], previous: BenchmarkSlots =
     taken.add(slot);
   }
   return slots;
+}
+
+/** Longer than weekends, holidays and late quotes, shorter than the usual delay of inflation figures. */
+const LATE_QUOTES_DAYS = 10;
+
+/** Whether a line stops so long before the end of the period that its return covers another time. */
+export function endsEarly(lastDate: IsoDate, periodEnd: IsoDate): boolean {
+  return isoDateDayNumber(periodEnd) - isoDateDayNumber(lastDate) > LATE_QUOTES_DAYS;
 }

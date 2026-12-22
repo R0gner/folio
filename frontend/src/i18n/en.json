@@ -124,7 +124,8 @@
     "comparePortfolio": "My portfolio",
     "compareRemove": "Stop comparing with {{name}}",
     "compareNoPrices": "no prices",
-    "compareLimit": "At most {{max}} comparisons"
+    "compareLimit": "At most {{max}} comparisons",
+    "compareUntil": "to {{date}}"
   },
   "performance": {
     "title": "Performance",
