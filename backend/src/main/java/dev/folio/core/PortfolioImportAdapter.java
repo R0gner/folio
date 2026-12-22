@@ -287,7 +287,7 @@ public class PortfolioImportAdapter {
                     extractorLabel = setup.importer().getExtractor().getLabel();
                     // Without its required columns every row fails with the same message; the layout says it once.
                     if (layout.missing().isEmpty()) items = setup.importer().createItems(errors);
-                    problems = errors.stream().map(e -> ImportProblems.ofCsv(e, setup.importer())).toList();
+                    problems = setup.problems(errors);
                 }
             }
 

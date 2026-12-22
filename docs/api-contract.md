@@ -1853,7 +1853,7 @@ Response (`200 OK` on `dryRun=true`, `201 Created` on `dryRun=false`):
 }
 ```
 
-`itemCount` counts the bookings of the file, not the securities it brings along. `errors` are PP's messages for a file or rows it could not read; such rows are left out. `problems` has the same entries in the same order for display: `code` (`unsupported`, `unreadable`, `missing-field`, `missing-security`, `invalid-value`, `other`), for a CSV row its `line`, the `field` (PP's code: `date`, `value`, `shares`, ...) and the refused `value`, and PP's English `message`. `csvType` (`account-transaction`, `portfolio-transaction`, ...) is set when PP's general CSV importer read the file, whose `extractorLabel` is only the name of that row type; `csv` then says how it was read (see the CSV import), else it is `null`.
+`itemCount` counts the bookings of the file, not the securities it brings along. `errors` are PP's messages for a file or rows it could not read; such rows are left out. `problems` has the same entries in the same order for display: `code` (`unsupported`, `unreadable`, `missing-field`, `missing-security`, `invalid-value`, `broken-quotes`, `other`), for a CSV row its `line`, the `field` (PP's code: `date`, `value`, `shares`, ...) and the refused `value`, and PP's English `message`. `csvType` (`account-transaction`, `portfolio-transaction`, ...) is set when PP's general CSV importer read the file, whose `extractorLabel` is only the name of that row type; `csv` then says how it was read (see the CSV import), else it is `null`.
 
 `newSecurity` marks items whose security the file does not have (PP looks for the ISIN, ticker, WKN and name): booking them creates it from the document's data. Create it before (`instrument.create`, `instrument.createFromSearch`) with the item's ISIN and the import books on that one, or name any security of the file in `securities`.
 
@@ -1888,7 +1888,7 @@ Content-Type: `multipart/form-data`
     detection below for every amount column. Any other value is `422`.
   - `language`: optional UI language tag (`de`, `en`, ...); only a tie-breaker, see below. The web UI sends its language.
 
-How a file is read, in this order: `mapping`; with `auto` or `generic` a saved template whose columns are all in the file's header (the one with the most columns); with `auto` the Trade Republic and XTB extractors, then PP's built-in configurations; else detection. Detection finds the separator (`,`, `;`, `|`, tab), the header line within the first 30 lines, and the encoding (UTF-8, UTF-16, Windows-1252). A column gets its field by PP's own name for it in any of PP's languages, else by what brokers often call it, else by its values. An amount is never guessed from its values, as it may be a balance or a price. Rows shorter than the header count as having empty cells. A file without any content is `422` `csv-empty`.
+How a file is read, in this order: `mapping`; with `auto` or `generic` a saved template whose columns are all in the file's header (the one with the most columns); with `auto` the Trade Republic and XTB extractors, then PP's built-in configurations; else detection. Detection finds the separator (`,`, `;`, `|`, tab), the header line within the first 30 lines, and the encoding (UTF-8, UTF-16, Windows-1252). A column gets its field by PP's own name for it in any of PP's languages, else by what brokers often call it, else by its values. An amount is never guessed from its values, as it may be a balance or a price. Rows shorter than the header count as having empty cells. A quote in the wrong place (`"b"x`) counts as text and ends neither the file nor another row; only when the row then has another number of columns is it left out as `broken-quotes`. `skipLines` and the `line` of a problem count the lines of the file, empty ones included. A file without any content is `422` `csv-empty`.
 
 `files[].csv` is the result: `template` (the saved template or PP configuration that fits), `kind` (`account-transaction`, `portfolio-transaction`), `delimiter`, `skipLines`, `header`, `columns[]` (`index`, `name`, `field`, `format`, `formatChosen`, `guessed`, `formats`, `samples`), `types[]` (`value`, `count`, `type`, `guessed`), `fields[]` (`code`, `required`) and `missing` (required fields without a column; then there are no items and no error per row). More than one of a date column's `formats` means the days are ambiguous (`01/02/2025`): the first is used unless `formatChosen`. `complete: false` means something is missing, guessed or ambiguous, so look at it before the import; the import itself does not refuse it.
 
@@ -1900,7 +1900,8 @@ contradicts itself; the decimal separator of `language`; PP's guess from the ser
 and XTB extractors parse their own formats and ignore both parameters.
 A value counts only when it is a number as a whole: a currency sign or code, a sign on either side, brackets for a
 negative amount and thousands separators in their places (`.` or `,`, space, apostrophe) are fine. Anything else (`12a4,00`,
-`12-4,00`, `1,2,3`) leaves its row out with the problem `invalid-value`.
+`12-4,00`, `1,2,3`) leaves its row out with the problem `invalid-value`. So does a currency PP does not know (`EURO`, `usd`), which PP itself
+would take for the base currency; an empty cell still means the base currency.
 
 Returns the exact same JSON response schema as `POST /api/v1/files/{id}/import/pdf` (`ImportResponse`).
 Rows PP cannot read (impossible date, an amount that is no number) are reported in `files[].errors` ("Line N: ..."), never as HTTP 500 or a shifted date.

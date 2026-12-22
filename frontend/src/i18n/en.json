@@ -935,7 +935,8 @@
       "unreadable": "The file cannot be read. It may be damaged or empty.",
       "missing-field": "{{field}} is missing",
       "missing-security": "Security is missing (ISIN, WKN, ticker or name)",
-      "invalid-value": "“{{value}}” is not valid for {{field}}"
+      "invalid-value": "“{{value}}” is not valid for {{field}}",
+      "broken-quotes": "The quotation marks do not match"
     },
     "csvFields": {
       "unknown": "this column",

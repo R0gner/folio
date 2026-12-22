@@ -935,7 +935,8 @@
       "unreadable": "Die Datei lässt sich nicht lesen. Vielleicht ist sie beschädigt oder leer.",
       "missing-field": "{{field}} fehlt",
       "missing-security": "Wertpapier fehlt (ISIN, WKN, Ticker oder Name)",
-      "invalid-value": "„{{value}}“ passt nicht zu {{field}}"
+      "invalid-value": "„{{value}}“ passt nicht zu {{field}}",
+      "broken-quotes": "Die Anführungszeichen gehen nicht auf"
     },
     "csvFields": {
       "unknown": "dieser Spalte",

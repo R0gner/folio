@@ -98,8 +98,8 @@ class CsvImportTest {
         assertFalse(layout.complete());
         assertEquals(List.of(new CsvTypeValue("Einzahlung", 1, "DEPOSIT", true), new CsvTypeValue("Auszahlung", 1, "REMOVAL", true),
             new CsvTypeValue("Storno", 1, null, true)), layout.types());
-        // PP counts the lines that are not blank.
-        assertEquals(6, result.files().getFirst().problems().getFirst().line(), result.files().toString());
+        assertEquals(3, layout.skipLines(), "the empty line counts");
+        assertEquals(7, result.files().getFirst().problems().getFirst().line(), result.files().toString());
 
         // Confirmed as it is, with the unknown type left out on purpose: nothing to ask any more.
         CsvMapping mapping = new CsvMapping(layout.kind(), layout.delimiter(), layout.skipLines(), true,
@@ -121,6 +121,64 @@ class CsvImportTest {
 
         // Another header is not that bank's.
         assertNull(layout(read("Date;Type;Value\n2025-01-15;Deposit;5\n", null, new CsvTemplate("My bank", mapping))).template());
+    }
+
+    @Test
+    void aQuoteInTheWrongPlaceCostsNoOtherRow() throws Exception {
+        String head = "Date;Type;Value;Note\n2025-01-15;Deposit;1;a\n";
+        String tail = "\n2025-01-17;Deposit;3;\"c;d\"\n2025-01-18;Deposit;4;\"e\"\n";
+        for (String[] note : new String[][] {{"\"b\"x", "bx"}, {"\"b", "\"b"}, {"\"The \"best\" one\"", "The best\" one\""}, {"5\" pipe", "5\" pipe"}}) {
+            ImportCoreResult result = read(head + "2025-01-16;Deposit;2;" + note[0] + tail, null);
+            assertEquals("DEPOSIT 2025-01-15 1.0 | DEPOSIT 2025-01-16 2.0 | DEPOSIT 2025-01-17 3.0 | DEPOSIT 2025-01-18 4.0", items(result), note[0]);
+            assertEquals(note[1], read(head + "2025-01-16;Deposit;2;" + note[0], null).files().getFirst().csv().columns().get(3).samples().get(1));
+            assertEquals(List.of(), result.files().getFirst().problems(), note[0]);
+        }
+    }
+
+    @Test
+    void aRowWhoseQuotesCannotBeSortedOutIsNamed() throws Exception {
+        ImportCoreResult result = read("""
+            Date;Type;Value;Note
+
+            2025-01-15;Deposit;1;a
+            2025-01-16;Deposit;2;"b;c
+            2025-01-17;Deposit;x;d
+            """, null);
+        assertEquals("DEPOSIT 2025-01-15 1.0", items(result));
+        assertEquals(List.of("broken-quotes 4", "invalid-value 5"),
+            result.files().getFirst().problems().stream().map(p -> p.code() + " " + p.line()).toList());
+        assertTrue(result.files().getFirst().errors().get(1).contains("5"), result.files().toString());
+    }
+
+    @Test
+    void linesAreThoseOfTheFile() throws Exception {
+        for (String end : new String[] {"\n", "\r\n", "\r"}) {
+            String csv = "Musterbank Export;Zeitraum 2025||Date;Type;Value;Note|2025-01-15;Deposit;1;\"two|lines\"||2025-01-16;Deposit;x;".replace("|", end);
+            ImportCoreResult result = read(csv, null);
+            assertEquals(2, layout(result).skipLines());
+            assertEquals("DEPOSIT 2025-01-15 1.0", items(result));
+            assertEquals(List.of(7), result.files().getFirst().problems().stream().map(p -> p.line()).toList());
+            // Line 3 chosen by hand is the header, and so is the empty one before it.
+            for (int skip : new int[] {1, 2}) {
+                assertEquals(items(result), items(read(csv, new CsvMapping(null, null, skip, true, null, null))));
+            }
+        }
+    }
+
+    @Test
+    void anUnknownCurrencyIsNotTakenForTheBaseCurrency() throws Exception {
+        ImportCoreResult result = read("""
+            Date;Type;Value;Transaction Currency
+            2025-01-15;Deposit;1;EUR
+
+            2025-01-16;Deposit;2;EURO
+            2025-01-17;Deposit;3;
+            2025-01-18;Deposit;x;EUR
+            2025-01-19;Deposit;5;usd
+            """, null);
+        assertEquals("DEPOSIT 2025-01-15 1.0 | DEPOSIT 2025-01-17 3.0", items(result));
+        assertEquals(List.of("4 currency EURO", "6 value x", "7 currency usd"), result.files().getFirst().problems().stream()
+            .map(p -> p.line() + " " + p.field() + " " + p.value()).toList());
     }
 
     @Test

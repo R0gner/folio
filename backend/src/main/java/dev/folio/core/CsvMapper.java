@@ -11,6 +11,7 @@ import dev.folio.core.model.CsvModels.CsvMappingColumn;
 import dev.folio.core.model.CsvModels.CsvMappingType;
 import dev.folio.core.model.CsvModels.CsvTemplate;
 import dev.folio.core.model.CsvModels.CsvTypeValue;
+import dev.folio.core.model.ImportModels.ImportProblem;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -24,6 +25,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import name.abuchen.portfolio.datatransfer.csv.CSVExtractor;
 import name.abuchen.portfolio.datatransfer.csv.CSVImporter;
 import name.abuchen.portfolio.model.Client;
@@ -43,6 +45,7 @@ final class CsvMapper {
     private static final int SAMPLES = 3;
     /** A column with more different values is no type column. */
     private static final int MAX_TYPES = 60;
+    private static final Set<String> CURRENCY_FIELDS = Set.of("currency", "currencyGross");
     private static final Set<String> SECURITY_FIELDS = Set.of("isin", "wkn", "ticker", "name");
 
     /** Where the clean copy of the file goes, in UTF-8: PP reads files only. */
@@ -51,20 +54,27 @@ final class CsvMapper {
     }
 
     /** The importer, ready for {@code createItems}, and how the file is read. */
-    record Setup(CSVImporter importer, CsvLayout layout) {}
+    record Setup(CSVImporter importer, CsvLayout layout, List<Integer> rowLines, List<ImportProblem> refused) {
+
+        /** What is left out of the file and why, in the order of its lines. */
+        List<ImportProblem> problems(List<Exception> errors) {
+            return Stream.concat(errors.stream().map(e -> ImportProblems.ofCsv(e, importer, rowLines)), refused.stream())
+                .sorted(Comparator.comparing(ImportProblem::line, Comparator.nullsFirst(Comparator.naturalOrder()))).toList();
+        }
+    }
 
     /** A field for a column. {@code guessed}: nobody said so, and it is not PP's own name for it. */
     private record Choice(String field, String format, boolean guessed) {}
 
     private final Client client;
-    private final byte[] bytes;
+    private final CsvTable.Source source;
     private final List<CsvTemplate> templates;
     private final Character decimalOverride;
     private final Character decimalHint;
 
     CsvMapper(Client client, byte[] bytes, List<CsvTemplate> templates, Character decimalOverride, Character decimalHint) {
         this.client = client;
-        this.bytes = bytes;
+        this.source = new CsvTable.Source(bytes);
         this.templates = templates;
         this.decimalOverride = decimalOverride;
         this.decimalHint = decimalHint;
@@ -89,7 +99,6 @@ final class CsvMapper {
 
         CSVImporter importer = new CSVImporter(client, file.write(table.toCsv()).toFile());
         importer.setDelimiter(table.delimiter());
-        importer.setSkipLines(table.skipLines());
         importer.setFirstLineHeader(table.header());
         importer.processFile(true);
 
@@ -101,7 +110,7 @@ final class CsvMapper {
     }
 
     private CsvTable read(Character delimiter, Integer skipLines, Boolean header) {
-        return CsvTable.read(bytes, delimiter, skipLines, header, line -> (int) line.stream().filter(CsvNames::isKnown).count());
+        return CsvTable.read(source, delimiter, skipLines, header, line -> (int) line.stream().filter(CsvNames::isKnown).count());
     }
 
     private static Character delimiterOf(CsvMapping mapping) {
@@ -131,7 +140,7 @@ final class CsvMapper {
         if (Boolean.FALSE.equals(template.mapping().header())) return null;
         Set<String> names = named(template);
         if (names.isEmpty()) return null;
-        CsvTable table = CsvTable.read(bytes, delimiterOf(template.mapping()), null, true, line -> {
+        CsvTable table = CsvTable.read(source, delimiterOf(template.mapping()), null, true, line -> {
             Set<String> there = new HashSet<>();
             line.forEach(name -> there.add(CsvNames.normalized(name)));
             return there.containsAll(names) ? names.size() + 1 : 0;
@@ -275,9 +284,39 @@ final class CsvMapper {
         boolean typesKnown = types.stream().allMatch(t -> decided.contains(t.value()) || t.type() != null && !t.guessed());
         // Without a type PP takes money in for a dividend as soon as there is a security: nobody means that.
         boolean typeNeeded = !used.contains("type") && wanted.columns() == null && used.stream().anyMatch(SECURITY_FIELDS::contains);
-        return new Setup(importer, new CsvLayout(template == null ? null : template.name(), extractor.getCode(),
+        CsvLayout layout = new CsvLayout(template == null ? null : template.name(), extractor.getCode(),
             String.valueOf(table.delimiter()), table.skipLines(), table.header(), described, types, fields, missing,
-            sure && missing.isEmpty() && typesKnown && !typeNeeded));
+            sure && missing.isEmpty() && typesKnown && !typeNeeded);
+        List<ImportProblem> refused = new ArrayList<>(table.unreadable().stream().map(ImportProblems::ofQuotes).toList());
+        List<Integer> rowLines = missing.isEmpty() ? withKnownCurrencies(importer, table.rowLines(), refused) : table.rowLines();
+        return new Setup(importer, layout, rowLines, refused);
+    }
+
+    /** PP takes the base currency for a currency it does not know. Such a row is left out instead; an empty cell is fine. */
+    private static List<Integer> withKnownCurrencies(CSVImporter importer, List<Integer> rowLines, List<ImportProblem> refused) {
+        List<CSVImporter.Column> currencies = java.util.Arrays.stream(importer.getColumns())
+            .filter(c -> c.getField() != null && CURRENCY_FIELDS.contains(c.getField().getCode())).toList();
+        List<String[]> rows = importer.getRawValues();
+        List<String[]> known = new ArrayList<>();
+        List<Integer> lines = new ArrayList<>();
+        for (int i = 0; i < rows.size(); i++) {
+            String[] row = rows.get(i);
+            CSVImporter.Column unknown = currencies.stream().filter(c -> {
+                String value = trimToNull(row[c.getColumnIndex()]);
+                return value != null && CurrencyUnit.getInstance(value) == null;
+            }).findFirst().orElse(null);
+            if (unknown == null) {
+                known.add(row);
+                lines.add(rowLines.get(i));
+            } else {
+                refused.add(ImportProblems.ofCurrency(rowLines.get(i), unknown.getField().getCode(), row[unknown.getColumnIndex()].trim()));
+            }
+        }
+        if (known.size() < rows.size()) {
+            rows.clear();
+            rows.addAll(known);
+        }
+        return lines;
     }
 
     /** Only the formats a caller can set: a type column has its values instead. */
