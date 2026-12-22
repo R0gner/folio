@@ -79,10 +79,10 @@ class AttributeValuesTest {
             }
 
             app.changes("""
-                {"changes":[{"op":"attributes.set","input":{"uuid":"%s","values":{"ter":0.0007,"%s":1234567890}}}]}"""
-                .formatted(sec, ids.get("Amount")), 200);
+                {"changes":[{"op":"attributes.set","input":{"uuid":"%s","values":{"%s":0.0007,"%s":1234567890}}}]}"""
+                .formatted(sec, ids.get("TER"), ids.get("Amount")), 200);
             String logged = app.get("/api/v1/files/sample/audit?limit=1").toString();
-            assertTrue(logged.contains("= 0.07 %") && logged.contains("Amount = 1234.56") && logged.contains("Amount = 1234567890"), logged);
+            assertTrue(logged.contains("TER = 0.07 %") && logged.contains("Amount = 1234.56") && logged.contains("Amount = 1234567890"), logged);
 
             for (String bad : new String[] {"120", "= 120", "> 0", "> -1", "> 1,5", "> 1e3"}) {
                 app.changes("""
