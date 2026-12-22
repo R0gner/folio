@@ -2411,7 +2411,7 @@ features:
   view:
     status: done
     since: 0.4.0
-    note: Reiter „Rebalancing“ unter Allokation
+    note: Reiter „Rebalancing“ unter Allokation; anders als in PP ab Werk ohne Beträge für nicht Gehaltenes (verkauft, aber noch zugeordnet), weil sonst Verkäufe ohne Bestand vorgeschlagen werden; Schalter „Auch einbeziehen, was nicht im Bestand ist“ zeigt PPs Zahlen
   edit:
     status: done
     since: 0.4.0
@@ -2419,7 +2419,7 @@ features:
   api:
     status: done
     since: 0.4.0
-    note: Soll/Ist, Abweichung und Umschichtungsbetrag/-stück; „Für Rebalancing verwenden“ per taxonomy.setRebalancing
+    note: Soll/Ist, Abweichung und Umschichtungsbetrag/-stück; „Für Rebalancing verwenden“ per taxonomy.setRebalancing; includeNotHeld=false lässt nicht Gehaltenes aus (Standard wie PP)
   sources:
   - 'handbuch: en/reference/view/taxonomies/using-taxonomies.md, en/getting-started/rebalancing.md'
   - 'client: ReBalancingViewer, TaxonomyModel'

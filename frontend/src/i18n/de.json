@@ -738,7 +738,8 @@
       "direction": "Anlegen oder entnehmen",
       "invest": "Anlegen",
       "withdraw": "Entnehmen",
-      "moreThanHeld": "mehr als vorhanden"
+      "moreThanHeld": "mehr als vorhanden",
+      "includeNotHeld": "Auch einbeziehen, was nicht im Bestand ist"
     }
   },
   "transactions": {

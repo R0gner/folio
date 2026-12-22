@@ -197,8 +197,8 @@ public class PortfolioClientAdapter {
 
     public Optional<RebalancingReport> computeRebalancing(String fileId, Client client, String taxonomyId,
                                                            String filter, LocalDate asOf, String currency,
-                                                           BigDecimal amountToInvest) {
-        return RebalancingReports.rebalancing(fileId, client, taxonomyId, filter, asOf, currency, amountToInvest);
+                                                           BigDecimal amountToInvest, boolean includeNotHeld) {
+        return RebalancingReports.rebalancing(fileId, client, taxonomyId, filter, asOf, currency, amountToInvest, includeNotHeld);
     }
 
     public Optional<TaxonomyHistoryReport> computeTaxonomyHistory(String fileId, Client client,

@@ -4996,6 +4996,14 @@
             "schema" : {
               "type" : "number"
             }
+          },
+          {
+            "name" : "includeNotHeld",
+            "in" : "query",
+            "description" : "Give amounts to securities and accounts without a holding, too, as PP does (default true). false: only what is held takes part; a category that has to grow and holds nothing gets all that are not retired",
+            "schema" : {
+              "type" : "boolean"
+            }
           }
         ],
         "responses" : {
