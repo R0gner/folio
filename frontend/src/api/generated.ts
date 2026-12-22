@@ -748,6 +748,28 @@ export interface HealthResponse {
   filesLoaded: number;
 }
 
+export interface HoldingGroup {
+  id: string;
+  name: string;
+  color: string;
+  /** Securities and cash of the category. */
+  value: number;
+  /** Share of the total value; null while the total is not positive. */
+  weight: number | null;
+  /** Purchase value of the securities. */
+  costBasis: number;
+  unrealizedGain: number;
+  /** Null without a cost basis or without any quote. */
+  unrealizedGainPct: number | null;
+  cashValue: number;
+  cashWeight: number | null;
+  /** Shares and amounts are the part that belongs to this category; prices and returns are those of the whole position. */
+  holdings: HoldingItem[];
+  cashAccounts: CashHoldingItem[];
+  /** Securities and accounts divided among categories, by uuid: the part in this one (0.6 = 60 %). */
+  parts: Record<string, number>;
+}
+
 export interface HoldingItem {
   securityUuid: string;
   name: string;
@@ -785,6 +807,13 @@ export interface HoldingReconcileItem {
   diff: number;
 }
 
+export interface HoldingsGrouping {
+  taxonomyId: string;
+  taxonomyName: string;
+  /** In the order of the classification, `$unassigned$` last; categories without a position are left out. */
+  groups: HoldingGroup[];
+}
+
 export interface HoldingsReport {
   fileId: string;
   filter: string;
@@ -796,6 +825,8 @@ export interface HoldingsReport {
   cashWeight: number | null;
   holdings: HoldingItem[];
   cashAccounts: CashHoldingItem[];
+  /** The same positions by category; only with `groupBy`. */
+  grouping: HoldingsGrouping | null;
 }
 
 export interface ImportErrorLine {

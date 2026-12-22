@@ -178,7 +178,7 @@ final class Schemas {
         if (s.isEmpty()) return s;
         Object type = s.get("type");
         if (!(type instanceof String t)) {
-            return Map.of("oneOf", List.of(s, Map.of("type", "null")));
+            return ordered("oneOf", List.of(s, Map.of("type", "null")));
         }
         Map<String, Object> copy = new LinkedHashMap<>(s);
         copy.put("type", List.of(t, "null"));

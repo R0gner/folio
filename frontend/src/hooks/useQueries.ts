@@ -17,6 +17,7 @@ import type {
   CsvImportPreset,
   Dashboard,
   FilesResponse,
+  HoldingsResponse,
   ImportFileProgress,
   InstrumentsResponse,
   OverviewResponse,
@@ -28,7 +29,7 @@ import type {
 } from '@/api/types';
 import { toDashboardInput } from '@/lib/dashboards';
 import { isPermanentError } from '@/lib/errors';
-import { localizeOverview, localizeTaxonomies, localizeTaxonomyHistory } from '@/lib/unassigned';
+import { localizeHoldings, localizeOverview, localizeTaxonomies, localizeTaxonomyHistory } from '@/lib/unassigned';
 import { todayIsoDate } from '@/lib/dates';
 import { useAuth } from './useAuth';
 import { usePortfolio } from './usePortfolioContext';
@@ -335,23 +336,36 @@ export function useSecurityPerformanceQuery(costMethod: CostMethod = 'fifo') {
   });
 }
 
-/** `to`: value the holdings as of that day (default today). */
-export function useHoldingsQuery(includeZero = false, to?: string) {
+interface HoldingsQueryOptions {
+  includeZero?: boolean;
+  /** Value the holdings as of that day (default today). */
+  to?: string;
+  /** Classification to group by; `undefined` for none. */
+  groupBy?: string;
+  /** False while it is still open what to ask for. */
+  ready?: boolean;
+}
+
+export function useHoldingsQuery({ includeZero = false, to, groupBy, ready = true }: HoldingsQueryOptions = {}) {
   const { selectedFileId, filter, currency } = usePortfolio();
   const { authenticated } = useAuth();
+  const { t } = useTranslation();
+  const select = useCallback((data: HoldingsResponse) => localizeHoldings(data, t), [t]);
   const live = livePrices(to);
   return useQuery({
     meta: live.meta,
-    queryKey: ['holdings', selectedFileId, filter, currency, includeZero, to],
+    select,
+    queryKey: ['holdings', selectedFileId, filter, currency, includeZero, to, groupBy],
     queryFn: () =>
       api.getHoldings(selectedFileId!, {
         filter,
         to,
         currency,
         includeZero,
+        groupBy,
         ...live.params,
       }),
-    enabled: Boolean(selectedFileId) && authenticated,
+    enabled: Boolean(selectedFileId) && authenticated && ready,
     staleTime: LIST_STALE_TIME,
     gcTime: LIST_GC_TIME,
     placeholderData: keepPreviousData,

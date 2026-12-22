@@ -2474,9 +2474,12 @@ features:
   weight: 2
   pp_since: vor 2021
   view:
-    status: partial
-    since: 0.1.0
-    note: nur Donut je Klassifizierung, keine gruppierte Tabelle
+    status: done
+    since: 0.4.0
+    note: Bestände gruppiert mit Wert, Anteil, Einstand und Gewinn je Kategorie, auf- und zuklappbar; geteilte Positionen anteilig
+    history:
+    - v: 0.1.0
+      status: partial
   edit:
     status: n/a
     since: null
@@ -2487,6 +2490,7 @@ features:
   sources:
   - 'handbuch: en/reference/view/reports/statement/index.md'
   - 'core: GroupByTaxonomy'
+  - 'folio: GET /holdings?groupBy='
 - id: VER-04
   area: VER
   name: Zusätzliche Kennzahl-Spalten

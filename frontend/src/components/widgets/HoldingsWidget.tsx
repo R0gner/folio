@@ -18,7 +18,7 @@ const OPTIONS: WidgetDefinition['options'] = [
 ];
 
 function useReport() {
-  return useHoldingsQuery(false, pastPeriodEnd(usePortfolio().dateRange));
+  return useHoldingsQuery({ to: pastPeriodEnd(usePortfolio().dateRange) });
 }
 
 function HoldingsContent({ options, title, aside }: WidgetContentProps) {

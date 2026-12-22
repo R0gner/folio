@@ -1672,6 +1672,14 @@
             }
           },
           {
+            "name" : "groupBy",
+            "in" : "query",
+            "description" : "Id of a classification (`GET /taxonomies`): adds `grouping`, the positions by its top-level categories",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
             "name" : "includeZero",
             "in" : "query",
             "description" : "Include closed positions (shares 0)",
@@ -8527,6 +8535,89 @@
           "filesLoaded"
         ]
       },
+      "HoldingGroup" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "color" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "number",
+            "description" : "Securities and cash of the category."
+          },
+          "weight" : {
+            "type" : [
+              "number",
+              "null"
+            ],
+            "description" : "Share of the total value; null while the total is not positive."
+          },
+          "costBasis" : {
+            "type" : "number",
+            "description" : "Purchase value of the securities."
+          },
+          "unrealizedGain" : {
+            "type" : "number"
+          },
+          "unrealizedGainPct" : {
+            "type" : [
+              "number",
+              "null"
+            ],
+            "description" : "Null without a cost basis or without any quote."
+          },
+          "cashValue" : {
+            "type" : "number"
+          },
+          "cashWeight" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "holdings" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HoldingItem"
+            },
+            "description" : "Shares and amounts are the part that belongs to this category; prices and returns are those of the whole position."
+          },
+          "cashAccounts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CashHoldingItem"
+            }
+          },
+          "parts" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "number"
+            },
+            "description" : "Securities and accounts divided among categories, by uuid: the part in this one (0.6 = 60 %)."
+          }
+        },
+        "required" : [
+          "id",
+          "name",
+          "color",
+          "value",
+          "weight",
+          "costBasis",
+          "unrealizedGain",
+          "unrealizedGainPct",
+          "cashValue",
+          "cashWeight",
+          "holdings",
+          "cashAccounts",
+          "parts"
+        ]
+      },
       "HoldingItem" : {
         "type" : "object",
         "properties" : {
@@ -8705,6 +8796,29 @@
           "diff"
         ]
       },
+      "HoldingsGrouping" : {
+        "type" : "object",
+        "properties" : {
+          "taxonomyId" : {
+            "type" : "string"
+          },
+          "taxonomyName" : {
+            "type" : "string"
+          },
+          "groups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HoldingGroup"
+            },
+            "description" : "In the order of the classification, `$unassigned$` last; categories without a position are left out."
+          }
+        },
+        "required" : [
+          "taxonomyId",
+          "taxonomyName",
+          "groups"
+        ]
+      },
       "HoldingsReport" : {
         "type" : "object",
         "properties" : {
@@ -8747,6 +8861,17 @@
             "items" : {
               "$ref" : "#/components/schemas/CashHoldingItem"
             }
+          },
+          "grouping" : {
+            "oneOf" : [
+              {
+                "$ref" : "#/components/schemas/HoldingsGrouping"
+              },
+              {
+                "type" : "null"
+              }
+            ],
+            "description" : "The same positions by category; only with `groupBy`."
           }
         },
         "required" : [
@@ -8759,7 +8884,8 @@
           "cashValue",
           "cashWeight",
           "holdings",
-          "cashAccounts"
+          "cashAccounts",
+          "grouping"
         ]
       },
       "ImportErrorLine" : {

@@ -1,13 +1,13 @@
-diff --git a/frontend/src/pages/HoldingsPage.tsx b/frontend/src/pages/HoldingsPage.tsx
-index 164fe4d..3259998 100644
---- a/frontend/src/pages/HoldingsPage.tsx
-+++ b/frontend/src/pages/HoldingsPage.tsx
-@@ -132,7 +132,7 @@ export function HoldingsPage() {
-   const filtered = useMemo(() => {
-     const items = data?.holdings ?? [];
-     if (!query) return items;
--    return items.filter((h) => [h.name, h.ticker, h.isin, h.wkn].some((field) => field?.toLowerCase().includes(query)));
-+    return items.filter((h) => [h.name, h.ticker, h.isin].some((field) => field?.toLowerCase().includes(query)));
-   }, [data, query]);
-   const sortedHoldings = useSortedRows(filtered, sort, COMPARATORS, BY_VALUE_DESC);
-   const allShown = sortedHoldings.length === data?.holdings.length;
+diff --git a/frontend/src/lib/holdingRows.ts b/frontend/src/lib/holdingRows.ts
+index 9055c6d..964345b 100644
+--- a/frontend/src/lib/holdingRows.ts
++++ b/frontend/src/lib/holdingRows.ts
+@@ -28,7 +28,7 @@ export function positionRows(
+   { query, sort }: HoldingRowOptions,
+ ): PositionRow[] {
+   return [
+-    ...sort(holdings.filter((h) => includes(query, h.name, h.ticker, h.isin, h.wkn))).map((item) => ({ kind: 'security' as const, item })),
++    ...sort(holdings.filter((h) => includes(query, h.name, h.ticker, h.isin))).map((item) => ({ kind: 'security' as const, item })),
+     ...cashAccounts.filter((a) => includes(query, a.name)).map((item) => ({ kind: 'cash' as const, item })),
+   ];
+ }

@@ -18,6 +18,14 @@ export function RowLabel({ label }: { label: string | undefined }) {
   return label ? <span className="sr-only">{label} </span> : null;
 }
 
+/** Background of a row that heads a group. */
+export const GROUP_ROW = 'bg-surface-subtle';
+
+export interface RowGroups<T> {
+  isOpen: (row: T) => boolean | undefined;
+  onToggle?: (row: T) => void;
+}
+
 export interface DataTableColumn<T> {
   id: string;
   header: string;
@@ -73,6 +81,8 @@ export interface DataTableProps<T> {
   onRowClick?: (row: T) => void;
   /** Rows without a target stay static. */
   isRowClickable?: (row: T) => boolean;
+  /** Rows heading a group (see `PagedListProps.groups`). */
+  groups?: RowGroups<T>;
   getRowAriaLabel?: (row: T) => string;
   /** Fires on press, before the click (prefetching the row's target). */
   onRowPointerDown?: (row: T) => void;
@@ -101,6 +111,7 @@ export function DataTable<T>({
   onSort,
   onRowClick,
   isRowClickable,
+  groups,
   getRowAriaLabel,
   onRowPointerDown,
   rowRole = 'link',
@@ -178,26 +189,32 @@ export function DataTable<T>({
           )}
           <tbody>
             {data.map((row) => {
-              const clickable = Boolean(onRowClick) && (isRowClickable?.(row) ?? true);
+              const open = groups?.isOpen(row);
+              const isGroup = open !== undefined;
+              const toggle = isGroup ? groups?.onToggle : undefined;
+              const clickable = isGroup ? Boolean(toggle) : Boolean(onRowClick) && (isRowClickable?.(row) ?? true);
+              const press = () => (toggle ? toggle(row) : onRowClick?.(row));
               return (
                 <tr
                   key={getRowKey(row)}
-                  onClick={clickable ? () => onRowClick?.(row) : undefined}
-                  onPointerDown={clickable && onRowPointerDown ? () => onRowPointerDown(row) : undefined}
+                  onClick={clickable ? press : undefined}
+                  onPointerDown={clickable && !isGroup && onRowPointerDown ? () => onRowPointerDown(row) : undefined}
                   onKeyDown={
                     clickable
                       ? (e) => {
                           if (e.key === 'Enter' || e.key === ' ') {
                             e.preventDefault();
-                            onRowClick?.(row);
+                            press();
                           }
                         }
                       : undefined
                   }
                   tabIndex={clickable ? 0 : undefined}
-                  role={clickable ? rowRole : undefined}
+                  role={clickable ? (isGroup ? 'button' : rowRole) : undefined}
+                  aria-expanded={toggle && open}
                   className={cn(
                     'group/row transition-[background-color] duration-100',
+                    isGroup && GROUP_ROW,
                     clickable && cn('cursor-pointer hover:bg-surface-hover focus-visible:bg-surface-hover', ROW_FOCUS),
                     getRowClassName?.(row),
                   )}

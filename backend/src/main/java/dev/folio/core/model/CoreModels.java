@@ -166,7 +166,34 @@ public final class CoreModels {
         /** Share of cash in the total value; null while the total is not positive. */
         Double cashWeight,
         List<HoldingItem> holdings,
-        List<CashHoldingItem> cashAccounts
+        List<CashHoldingItem> cashAccounts,
+        @Doc("The same positions by category; only with `groupBy`.") @Nullable HoldingsGrouping grouping
+    ) {}
+
+    /** Holdings by the top-level categories of a classification, like PP's statement of assets. */
+    public record HoldingsGrouping(
+        String taxonomyId,
+        String taxonomyName,
+        @Doc("In the order of the classification, `$unassigned$` last; categories without a position are left out.")
+        List<HoldingGroup> groups
+    ) {}
+
+    public record HoldingGroup(
+        String id,
+        String name,
+        String color,
+        @Doc("Securities and cash of the category.") double value,
+        @Doc("Share of the total value; null while the total is not positive.") Double weight,
+        @Doc("Purchase value of the securities.") double costBasis,
+        double unrealizedGain,
+        @Doc("Null without a cost basis or without any quote.") Double unrealizedGainPct,
+        double cashValue,
+        Double cashWeight,
+        @Doc("Shares and amounts are the part that belongs to this category; prices and returns are those of the whole position.")
+        List<HoldingItem> holdings,
+        List<CashHoldingItem> cashAccounts,
+        @Doc("Securities and accounts divided among categories, by uuid: the part in this one (0.6 = 60 %).")
+        Map<String, Double> parts
     ) {}
 
     public record HoldingItem(

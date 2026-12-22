@@ -182,9 +182,13 @@ public class CalculationService {
             client -> adapter.computePeriodReports(fileId, client, filter, from, to, currency, benchmarks));
     }
 
-    public HoldingsReport getHoldings(String fileId, String filter, LocalDate asOf, String currency, boolean includeZero) {
-        return computeCached(fileId, "holdings", filter, null, asOf, currency, String.valueOf(includeZero),
-            client -> adapter.computeHoldings(fileId, client, filter, asOf, currency, includeZero));
+    /** @param groupBy id of the classification to group by; null for none */
+    public HoldingsReport getHoldings(String fileId, String filter, LocalDate asOf, String currency,
+                                      boolean includeZero, String groupBy) {
+        return computeCached(fileId, "holdings", filter, null, asOf, currency, includeZero + ":" + groupBy,
+            client -> adapter.computeHoldings(fileId, client, filter, asOf, currency, includeZero, groupBy)
+                .orElseThrow(() -> new PortfolioNotFoundException(ErrorCode.TAXONOMY_NOT_FOUND,
+                    java.util.Map.of("id", groupBy), "No taxonomy with id '" + groupBy + "' in file '" + fileId + "'.")));
     }
 
     public InstrumentDetail getInstrumentDetail(String fileId, String securityUuid, String filter,

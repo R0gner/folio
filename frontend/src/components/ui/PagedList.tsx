@@ -1,7 +1,7 @@
 import { useCallback, useId, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
 import { ChevronRight, Trash2 } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
-import { DataTable, ROW_FOCUS, RowLabel, type DataTableColumn } from '@/components/ui/DataTable';
+import { DataTable, GROUP_ROW, ROW_FOCUS, RowLabel, type DataTableColumn, type RowGroups } from '@/components/ui/DataTable';
 import { InfiniteScrollSentinel, type InfiniteScrollSentinelProps } from '@/components/ui/InfiniteScrollSentinel';
 import { EmptyState } from '@/components/ui/QueryState';
 import type { SortState } from '@/hooks/useSort';
@@ -44,6 +44,11 @@ export type PagedListProps<T> = RowBehaviour<T> & {
   getRowKey: (row: T) => string;
   /** Mobile card (< md). Omit to show the table on every width (narrow tables only). */
   renderMobileRow?: (row: T) => MobileRow;
+  /**
+   * Rows that head a group of the rows below them (subtotals of a category): tinted, a button that folds the group.
+   * `isOpen` is undefined for every other row. Without `onToggle` the groups stay open.
+   */
+  groups?: RowGroups<T>;
   /** Sortable table headers; phones sort via the `ListHeader` above the list. */
   sort?: Pick<SortState<string>, 'sortBy' | 'sortDir' | 'onSort'>;
   getRowClassName?: (row: T) => string | undefined;
@@ -94,6 +99,7 @@ export function PagedList<T>(props: PagedListProps<T>) {
     columns,
     getRowKey,
     renderMobileRow,
+    groups,
     sort,
     getRowClassName,
     pagination,
@@ -148,6 +154,7 @@ export function PagedList<T>(props: PagedListProps<T>) {
           onSort={sort?.onSort}
           onRowClick={onRowClick}
           isRowClickable={isRowClickable}
+          groups={groups}
           getRowAriaLabel={getRowAriaLabel}
           onRowPointerDown={prefetchRow}
           rowRole={rowRole}
@@ -164,17 +171,23 @@ export function PagedList<T>(props: PagedListProps<T>) {
         <ul className={cn('divide-y divide-border', borderedTop && 'border-t border-border')}>
           {shown.map((row) => {
             const { main, aside } = renderMobileRow(row);
-            const isClickable = clickable(row);
+            const open = groups?.isOpen(row);
+            const isGroup = open !== undefined;
+            const toggle = isGroup ? groups?.onToggle : undefined;
+            const isClickable = isGroup ? Boolean(toggle) : clickable(row);
+            const press = () => (toggle ? toggle(row) : onRowClick?.(row));
             // The row's role sits on a div inside the <li>, so the list keeps its list items (axe `list`).
             const rowProps: ComponentProps<'div'> = {
-              role: isClickable ? rowRole : undefined,
+              role: isClickable ? (isGroup ? 'button' : rowRole) : undefined,
+              'aria-expanded': toggle && open,
               tabIndex: isClickable ? 0 : undefined,
-              onClick: isClickable ? () => onRowClick?.(row) : undefined,
-              onPointerDown: isClickable && prefetchRow ? () => prefetchRow(row) : undefined,
-              onKeyDown: isClickable ? (e) => activate(e, () => onRowClick?.(row)) : undefined,
+              onClick: isClickable ? press : undefined,
+              onPointerDown: isClickable && !isGroup && prefetchRow ? () => prefetchRow(row) : undefined,
+              onKeyDown: isClickable ? (e) => activate(e, press) : undefined,
               className: cn(
                 'flex items-center justify-between gap-2 min-h-[52px] px-3.5 py-2.5',
                 isClickable && cn('cursor-pointer active:bg-surface-hover focus-visible:bg-surface-hover', ROW_FOCUS),
+                isGroup && GROUP_ROW,
                 getRowClassName?.(row),
               ),
               children: (
@@ -184,7 +197,7 @@ export function PagedList<T>(props: PagedListProps<T>) {
                     {main}
                   </div>
                   {aside !== undefined && <div className="text-right shrink-0">{aside}</div>}
-                  {isClickable && (
+                  {isClickable && !isGroup && (
                     <ChevronRight className="h-4 w-4 text-fg-subtle shrink-0 -ml-0.5" aria-hidden="true" />
                   )}
                 </>

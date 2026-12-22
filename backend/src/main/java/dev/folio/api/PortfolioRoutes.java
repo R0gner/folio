@@ -42,6 +42,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 
+import static dev.folio.core.CoreStrings.blankToNull;
 import static dev.folio.api.QueryParams.AS_OF;
 import static dev.folio.api.QueryParams.CURRENCY;
 import static dev.folio.api.QueryParams.FILTER;
@@ -117,8 +118,8 @@ public class PortfolioRoutes {
             boolean includeZero = "true".equalsIgnoreCase(ctx.queryParam("includeZero"))
                 || "true".equalsIgnoreCase(ctx.queryParam("includeClosed"));
             return reports(ctx).getHoldings(ctx.pathParam("id"), ctx.queryParam("filter"), asOfOrTo(ctx),
-                currency(ctx), includeZero);
-        }).query(FILTER, AS_OF, TO, CURRENCY, PRICES,
+                currency(ctx), includeZero, blankToNull(ctx.queryParam("groupBy")));
+        }).query(FILTER, AS_OF, TO, CURRENCY, PRICES, QueryParams.GROUP_BY,
             ApiParam.bool("includeZero", "Include closed positions (shares 0)"),
             ApiParam.bool("includeClosed", "Alias of includeZero"));
 

@@ -446,7 +446,14 @@
     "notice": "Holdings as of {{date}}",
     "backToToday": "Back to today"
   },
+  "groupBy": {
+    "title": "Group by",
+    "off": "Group",
+    "by": "By {{name}}",
+    "none": "No grouping"
+  },
   "holdings": {
+    "partInCategory": "{{percent}} assigned",
     "title": "Holdings",
     "searchPlaceholder": "Search by name, ticker, or ISIN…",
     "includeZero": "Show closed positions",

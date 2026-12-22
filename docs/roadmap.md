@@ -51,6 +51,7 @@ The rules for masks, ⋯ menus and primary actions are [AGENTS.md](../AGENTS.md)
 - **Privacy mode (done):** one switch hides all amounts and share counts on this device; percentages, returns and prices stay.
 - **Share a view as an image (done):** the ⋯ menu makes an image laid out for sharing, without amounts unless they are turned on: overview, securities, holdings, allocation, income and costs, monthly returns.
 - **Price chart options (done):** average purchase price, logarithmic scale and markers for dividends, splits and notes on a security's price chart, chosen per device.
+- **Holdings by classification (done):** the holdings list grouped by a classification with value, gain and weight per category.
 - **Savings plans overview (done):** amount per month, next bookings and a page per plan with everything it booked, also as a dashboard tile.
 - **Live Day View & Benchmarks:** Intraday P&L, top daily movers, and benchmark / CPI chart overlays.
 

@@ -66,6 +66,9 @@ async function openWindow(browser, baseUrl, fileId, viewportName) {
   const phone = viewportName === 'phone';
   const context = await browser.newContext({ viewport: VIEWPORTS[viewportName], isMobile: phone, hasTouch: phone, locale: 'en-US', colorScheme: 'light', reducedMotion: 'reduce' });
   await context.addInitScript((f) => localStorage.setItem('folio.fileId', f), fileId);
+  // Holdings grouped: with the category rows, the list has every figure of the plain one.
+  const grouping = (await api(baseUrl, `/files/${fileId}/taxonomy-structure`)).taxonomies?.find((t) => t.categories?.length > 0);
+  if (grouping) await context.addInitScript((id) => localStorage.setItem('folio.holdings.groupBy', JSON.stringify(id)), grouping.id);
   await context.addInitScript(recordCanvasText);
   const page = await context.newPage();
   const settle = settler(page);

@@ -828,6 +828,61 @@ async function checkShareImage(browser, baseUrl, fileId, shareRoutes) {
 }
 
 /**
+ * Holdings grouped by a classification, chosen like a user does, on all three layouts: a category folds and keeps
+ * its subtotal, the choice survives a reload, a search opens a folded category, nothing scrolls sideways.
+ */
+async function checkGroupedHoldings(browser, baseUrl, fileId) {
+  const combo = async (name, viewport) => {
+    const phone = name === 'phone';
+    const context = await browser.newContext({ viewport, isMobile: phone, hasTouch: name !== 'desktop', locale: 'en-US', reducedMotion: 'reduce' });
+    await context.addInitScript((f) => localStorage.setItem('folio.fileId', f), fileId);
+    const page = await context.newPage();
+    page.setDefaultTimeout(5000);
+    const settle = settler(page);
+    const problems = [];
+    let violations = [];
+    page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
+    page.on('pageerror', (e) => problems.push(`exception: ${e.message}`));
+    const main = page.locator('#folio-main');
+    const groups = main.locator('[role="button"][aria-expanded]');
+    const positions = main.locator('[role="link"]');
+    try {
+      await page.goto(`${baseUrl}/holdings`, { waitUntil: 'load' });
+      await settle('[aria-busy="true"]');
+      await main.getByRole('button', { name: 'Group', exact: true }).click();
+      await page.getByRole('option').nth(1).click();
+      await groups.first().waitFor();
+      const all = await positions.count();
+      const title = await groups.first().innerText();
+      const first = (await positions.first().innerText()).split('\n').find((line) => line.trim().length > 3).trim();
+      await groups.first().click();
+      await waitUntil(async () => (await positions.count()) < all, { timeout: 3000, interval: 50, label: 'the category to fold' });
+      if ((await groups.first().innerText()) !== title) problems.push('a folded category shows other figures');
+      await page.reload({ waitUntil: 'load' });
+      await groups.first().waitFor();
+      if ((await groups.first().getAttribute('aria-expanded')) !== 'false') problems.push('the folded category is open after a reload');
+      violations = (await new AxeBuilder({ page }).withTags(AXE_TAGS).disableRules(AXE_DISABLED_RULES).analyze()).violations
+        .filter((v) => ['serious', 'critical'].includes(v.impact))
+        .map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length, target: String(v.nodes[0].target) }));
+      const wide = await page.evaluate(() => [document.documentElement, ...document.querySelectorAll('.folio-table-scroll')].some((el) => el.scrollWidth > el.clientWidth + 1));
+      if (wide) problems.push('scrolls sideways');
+      if (phone) await main.getByRole('button', { name: 'Search', exact: true }).click();
+      await main.getByRole('searchbox').fill(first);
+      await positions.filter({ hasText: first }).first().waitFor();
+    } catch (e) {
+      problems.push(`grouped holdings: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    await context.close();
+    return { route: '/holdings', combo: `${name} grouped`, problems, violations };
+  };
+  return Promise.all([
+    combo('phone', { width: 375, height: 812 }),
+    combo('tablet', { width: 768, height: 1024 }),
+    combo('desktop', { width: 1280, height: 900 }),
+  ]);
+}
+
+/**
  * Tablet shell (768 px, the narrowest table layout): navigation through the drawer instead of a sidebar, no
  * table or page wider than the screen, the fullscreen chart over the whole window. At 1024 px the sidebar is
  * back and an open drawer is closed.
@@ -1135,12 +1190,12 @@ try {
     if (!routeList.length) {
       throw new Error(`No routes matched${only ? ` --only ${only}` : ''}${fileIds.length > 1 ? ` for file ${fileId}` : ''}; refusing to run zero page checks`);
     }
-    plans.push({ fileId, routeList, security: ids.security, dashboard: ids.dashboard });
+    plans.push({ fileId, routeList, security: ids.security, category: ids.category, dashboard: ids.dashboard });
   }
   const combos = Object.keys(VIEWPORTS).flatMap((v) => THEMES.map((t) => [v, t]));
   const browser = await chromium.launch({ executablePath: executablePath() });
   const results = [];
-  for (const { fileId, routeList, security, dashboard } of plans) {
+  for (const { fileId, routeList, security, category, dashboard } of plans) {
     const maskRoutes = routeList.filter(isMaskDetailRoute);
     const wizard = !READ_ONLY && security && routeList.includes('/data/securities/new');
     const [perCombo, ...others] = await Promise.all([
@@ -1148,6 +1203,7 @@ try {
       checkMaskDetailHeaders(browser, baseUrl, fileId, maskRoutes),
       checkShareImage(browser, baseUrl, fileId, security ? routeList.filter(isShared) : []),
       checkTabletShell(browser, baseUrl, fileId, routeList.filter((r) => NAV.includes(r))),
+      security && category && routeList.includes('/holdings') ? checkGroupedHoldings(browser, baseUrl, fileId) : [],
       wizard ? checkNewSecurity(browser, baseUrl, fileId, security) : [],
       dashboard && routeList.includes(`/data/dashboards/edit/${dashboard}`) ? checkDashboardEditor(browser, baseUrl, fileId, dashboard) : [],
     ]);

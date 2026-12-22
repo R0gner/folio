@@ -171,6 +171,19 @@ public final class Presets {
         europe.addSecurity(eurEtf);
         europe.addSecurity(ukCo);
         b.client.addWatchlist(europe);
+
+        // Grouped holdings and allocation: a divided security, a divided account, a long name, an unassigned rest.
+        Taxonomy classes = b.taxonomy("Asset Classes");
+        Classification equity = b.category(classes.getRoot(), "Equity", "#1f77b4", 60);
+        Classification income = b.category(classes.getRoot(), "Dividend payers and other income-oriented investments", "#ff7f0e", 30);
+        Classification cash = b.category(classes.getRoot(), "Cash", "#2ca02c", 10);
+        for (Security s : List.of(eurEtf, usTech, jpCo)) b.assign(equity, s, 100);
+        b.assign(equity, usDiv, 40);
+        b.assign(income, usDiv, 60);
+        b.assign(income, ukCo, 100);
+        for (Account a : List.of(eur, usd, gbp)) b.assign(cash, a, 100);
+        b.assign(income, jpy, 50);
+        b.assign(cash, jpy, 50);
     }
 
     private static void clientFilters(FixtureBuilder b, double scale) {

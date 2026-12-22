@@ -446,7 +446,14 @@
     "notice": "Bestände vom {{date}}",
     "backToToday": "Zurück zu heute"
   },
+  "groupBy": {
+    "title": "Gruppieren nach",
+    "off": "Gruppieren",
+    "by": "Nach {{name}}",
+    "none": "Nicht gruppieren"
+  },
   "holdings": {
+    "partInCategory": "{{percent}} zugeordnet",
     "title": "Bestände",
     "searchPlaceholder": "Name, Ticker oder ISIN suchen…",
     "includeZero": "Geschlossene Positionen anzeigen",

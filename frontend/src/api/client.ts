@@ -402,10 +402,12 @@ export const api = {
 
   getHoldings: (
     fileId: string,
-    params?: { filter?: string; to?: string; currency?: string; includeZero?: boolean } & PriceParams,
+    params?: { filter?: string; to?: string; currency?: string; includeZero?: boolean; groupBy?: string } & PriceParams,
   ) =>
     IS_DEMO_MODE
-      ? fetchDemoJson<HoldingsResponse>(`files/${encodeURIComponent(fileId)}/holdings.json`)
+      ? fetchDemoJson<HoldingsResponse>(
+          `files/${encodeURIComponent(fileId)}/${params?.groupBy ? `holdings-grouped/${encodeURIComponent(params.groupBy)}` : 'holdings'}.json`,
+        )
       : request<HoldingsResponse>(
           `/files/${encodeURIComponent(fileId)}/holdings${buildQuery({
             filter: params?.filter,
@@ -413,6 +415,7 @@ export const api = {
             currency: params?.currency,
             prices: params?.prices,
             includeZero: params?.includeZero ? 'true' : undefined,
+            groupBy: params?.groupBy,
           })}`,
         ),
 

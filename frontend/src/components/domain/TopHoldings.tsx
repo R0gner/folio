@@ -13,7 +13,7 @@ export function TopHoldings() {
   const { t } = useTranslation();
   const { currency, filter, dateRange } = usePortfolio();
   // Valued at a past period's end, like the KPIs.
-  const holdingsQuery = useHoldingsQuery(false, pastPeriodEnd(dateRange));
+  const holdingsQuery = useHoldingsQuery({ to: pastPeriodEnd(dateRange) });
 
   const holdingsInitialLoading = !holdingsQuery.data && holdingsQuery.isPending;
   const activeCurrency = holdingsQuery.data?.currency ?? currency;

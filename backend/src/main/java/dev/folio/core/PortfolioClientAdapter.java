@@ -172,7 +172,13 @@ public class PortfolioClientAdapter {
 
     public HoldingsReport computeHoldings(String fileId, Client client, String filter,
                                           LocalDate asOf, String currency, boolean includeZero) {
-        return HoldingsReports.holdings(fileId, client, filter, asOf, currency, includeZero);
+        return computeHoldings(fileId, client, filter, asOf, currency, includeZero, null).orElseThrow();
+    }
+
+    /** Also grouped by a classification; empty when the file has none with the id {@code groupBy}. */
+    public Optional<HoldingsReport> computeHoldings(String fileId, Client client, String filter, LocalDate asOf,
+                                                    String currency, boolean includeZero, String groupBy) {
+        return HoldingsReports.holdings(fileId, client, filter, asOf, currency, includeZero, groupBy);
     }
 
     public Optional<InstrumentDetail> computeInstrumentDetail(String fileId, Client client, String securityUuid,

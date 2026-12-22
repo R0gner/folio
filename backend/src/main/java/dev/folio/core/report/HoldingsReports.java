@@ -6,22 +6,36 @@ import static dev.folio.core.PpNumberUtil.round2;
 import dev.folio.core.ClientViews;
 import dev.folio.core.PpNumberUtil;
 import dev.folio.core.model.CoreModels.CashHoldingItem;
+import dev.folio.core.model.CoreModels.HoldingGroup;
 import dev.folio.core.model.CoreModels.HoldingItem;
+import dev.folio.core.model.CoreModels.HoldingsGrouping;
 import dev.folio.core.model.CoreModels.HoldingsReport;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
+import name.abuchen.portfolio.model.Account;
+import name.abuchen.portfolio.model.Classification;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.CostMethod;
+import name.abuchen.portfolio.model.InvestmentVehicle;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.SecurityPrice;
 import name.abuchen.portfolio.model.TaxesAndFees;
+import name.abuchen.portfolio.model.Taxonomy;
 import name.abuchen.portfolio.money.Money;
+import name.abuchen.portfolio.money.MutableMoney;
 import name.abuchen.portfolio.money.Quote;
 import name.abuchen.portfolio.snapshot.AccountSnapshot;
+import name.abuchen.portfolio.snapshot.AssetCategory;
+import name.abuchen.portfolio.snapshot.AssetPosition;
 import name.abuchen.portfolio.snapshot.ClientSnapshot;
 import name.abuchen.portfolio.snapshot.PortfolioSnapshot;
 import name.abuchen.portfolio.snapshot.SecurityPosition;
@@ -33,10 +47,19 @@ import name.abuchen.portfolio.util.Interval;
 /** Security positions (FIFO cost basis, gains, TTWROR, IRR) and cash balances as of a date. */
 public final class HoldingsReports {
 
+    private static final Comparator<HoldingItem> ITEM_ORDER = Comparator.comparing(HoldingItem::closed)
+        .thenComparing(Comparator.comparingDouble(HoldingItem::marketValue).reversed())
+        .thenComparing(Comparator.comparingDouble((HoldingItem h) -> Math.abs(h.totalGain())).reversed());
+
     private HoldingsReports() {}
 
-    public static HoldingsReport holdings(String fileId, Client rawClient, String filter,
-                                          LocalDate asOf, String requestedCurrency, boolean includeZero) {
+    /** @param groupBy id of a classification to group by as well, or null; empty when the file does not have it */
+    public static Optional<HoldingsReport> holdings(String fileId, Client rawClient, String filter, LocalDate asOf,
+                                                    String requestedCurrency, boolean includeZero, String groupBy) {
+        Taxonomy taxonomy = groupBy != null ? rawClient.getTaxonomy(groupBy) : null;
+        if (groupBy != null && taxonomy == null) {
+            return Optional.empty();
+        }
         ReportScope scope = ReportScope.of(fileId, rawClient, filter, requestedCurrency);
         Client client = scope.client();
         LocalDate date = asOf != null ? asOf : LocalDate.now();
@@ -120,9 +143,7 @@ public final class HoldingsReports {
                 negativeShares
             ));
         }
-        holdings.sort(Comparator.comparing(HoldingItem::closed)
-            .thenComparing(Comparator.comparingDouble(HoldingItem::marketValue).reversed())
-            .thenComparing(Comparator.comparingDouble((HoldingItem h) -> Math.abs(h.totalGain())).reversed()));
+        holdings.sort(ITEM_ORDER);
 
         List<CashHoldingItem> cashAccounts = new ArrayList<>();
         for (AccountSnapshot as : snapshot.getAccounts()) {
@@ -142,7 +163,7 @@ public final class HoldingsReports {
             ));
         }
 
-        return new HoldingsReport(
+        return Optional.of(new HoldingsReport(
             fileId,
             scope.filter(),
             scope.currency(),
@@ -152,7 +173,163 @@ public final class HoldingsReports {
             round2(cashValue),
             ReportSupport.share(cashValue, totalValue),
             holdings,
-            cashAccounts
-        );
+            cashAccounts,
+            taxonomy != null ? grouping(taxonomy, snapshot, secPerf, holdings, cashAccounts, totalValue) : null
+        ));
+    }
+
+    /**
+     * Groups as PP's statement of assets does ({@code GroupByTaxonomy}, {@code StatementOfAssetsViewer}): a position
+     * divided among categories counts in each with its part of shares, value and gain. PP leaves out positions
+     * without a value; those in {@code holdings} (closed ones on request) are listed where they are assigned.
+     */
+    private static HoldingsGrouping grouping(Taxonomy taxonomy, ClientSnapshot snapshot,
+                                             LazySecurityPerformanceSnapshot secPerf, List<HoldingItem> holdings,
+                                             List<CashHoldingItem> cashAccounts, double totalValue) {
+        Map<String, HoldingItem> itemByUuid = holdings.stream()
+            .collect(Collectors.toMap(HoldingItem::securityUuid, h -> h));
+        Map<String, CashHoldingItem> cashByUuid = cashAccounts.stream()
+            .collect(Collectors.toMap(CashHoldingItem::accountUuid, a -> a));
+        Map<String, LazySecurityPerformanceRecord> recordByUuid = secPerf.getRecords().stream()
+            .collect(Collectors.toMap(r -> r.getSecurity().getUUID(), r -> r));
+
+        Map<String, AssetCategory> valued = new HashMap<>();
+        Map<String, Long> wholeShares = new HashMap<>();
+        Map<String, Long> groupedShares = new HashMap<>();
+        snapshot.getPositionsByVehicle().values().forEach(p -> wholeShares.put(uuid(p), p.getPosition().getShares()));
+        for (AssetCategory category : snapshot.groupByTaxonomy(taxonomy).asList()) {
+            valued.put(category.getClassification().getId(), category);
+            category.getPositions().forEach(p -> groupedShares.merge(uuid(p), p.getPosition().getShares(), Long::sum));
+        }
+
+        // Listed positions PP has no value for: by category, the rest stays for "unassigned".
+        Set<String> unvalued = new HashSet<>(itemByUuid.keySet());
+        unvalued.addAll(cashByUuid.keySet());
+        unvalued.removeAll(groupedShares.keySet());
+        Map<String, Set<String>> unvaluedByCategory = new HashMap<>();
+        Set<String> assigned = new HashSet<>();
+        List<Classification> categories = new ArrayList<>(taxonomy.getRoot().getChildren());
+        categories.sort(Comparator.comparingInt(Classification::getRank));
+        for (Classification category : categories) {
+            category.accept(new Taxonomy.Visitor() {
+                @Override
+                public void visit(Classification classification, Classification.Assignment assignment) {
+                    String uuid = assignment.getInvestmentVehicle().getUUID();
+                    if (unvalued.contains(uuid)) {
+                        unvaluedByCategory.computeIfAbsent(category.getId(), id -> new HashSet<>()).add(uuid);
+                        assigned.add(uuid);
+                    }
+                }
+            });
+        }
+        unvalued.removeAll(assigned);
+        unvaluedByCategory.put(Classification.UNASSIGNED_ID, unvalued);
+        categories.add(new Classification(null, Classification.UNASSIGNED_ID, ReportSupport.UNASSIGNED_NAME));
+
+        List<HoldingGroup> groups = new ArrayList<>();
+        for (Classification category : categories) {
+            AssetCategory assets = valued.get(category.getId());
+            List<HoldingItem> items = new ArrayList<>();
+            List<CashHoldingItem> cash = new ArrayList<>();
+            Map<String, Double> parts = new LinkedHashMap<>();
+            MutableMoney cost = MutableMoney.of(snapshot.getCurrencyCode());
+            MutableMoney gain = MutableMoney.of(snapshot.getCurrencyCode());
+            MutableMoney cashValue = MutableMoney.of(snapshot.getCurrencyCode());
+
+            for (AssetPosition position : assets != null ? assets.getPositions() : List.<AssetPosition>of()) {
+                String uuid = uuid(position);
+                long shares = position.getPosition().getShares();
+                long whole = wholeShares.getOrDefault(uuid, shares);
+                boolean divided = shares != whole;
+                CashHoldingItem account = cashByUuid.get(uuid);
+                HoldingItem item = itemByUuid.get(uuid);
+                Money value = position.getValuation();
+                if (account != null) {
+                    cashValue.add(value);
+                    cash.add(divided ? part(account, value, (double) shares / whole, totalValue) : account);
+                } else if (item != null) {
+                    LazySecurityPerformanceRecord record = recordByUuid.get(uuid);
+                    long grouped = groupedShares.get(uuid);
+                    Money itemCost = part(record.getCost(CostMethod.FIFO, TaxesAndFees.INCLUDED), shares, grouped);
+                    Money itemGain = part(record.getCapitalGainsOnHoldings(CostMethod.FIFO), shares, grouped);
+                    cost.add(itemCost);
+                    gain.add(itemGain);
+                    items.add(divided ? part(item, record, shares, grouped, value, itemCost, itemGain, totalValue) : item);
+                } else {
+                    continue;
+                }
+                if (divided) parts.put(uuid, PpNumberUtil.weight((double) shares / whole));
+            }
+            for (String uuid : unvaluedByCategory.getOrDefault(category.getId(), Set.of())) {
+                if (itemByUuid.containsKey(uuid)) items.add(itemByUuid.get(uuid));
+                else cash.add(cashByUuid.get(uuid));
+            }
+            if (items.isEmpty() && cash.isEmpty()) continue;
+            items.sort(ITEM_ORDER);
+            cash.sort(Comparator.comparing(CashHoldingItem::name).thenComparing(CashHoldingItem::accountUuid));
+
+            double value = assets != null ? PpNumberUtil.money(assets.getValuation()) : 0.0;
+            // PP has no percentage here; the sums of the category give what PP shows for one position.
+            boolean anyReturn = items.stream().anyMatch(i -> i.unrealizedGainPct() != null);
+            Double gainPct = anyReturn && cost.getAmount() != 0L
+                ? PpNumberUtil.rate((double) gain.getAmount() / cost.getAmount())
+                : null;
+            groups.add(new HoldingGroup(
+                category.getId(),
+                category.getName(),
+                category.getParent() != null ? ReportSupport.colorOf(category) : ReportSupport.UNASSIGNED_COLOR,
+                round2(value),
+                ReportSupport.share(value, totalValue),
+                round2(PpNumberUtil.money(cost.toMoney())),
+                round2(PpNumberUtil.money(gain.toMoney())),
+                gainPct,
+                round2(PpNumberUtil.money(cashValue.toMoney())),
+                ReportSupport.share(PpNumberUtil.money(cashValue.toMoney()), totalValue),
+                items,
+                cash,
+                parts
+            ));
+        }
+        return new HoldingsGrouping(taxonomy.getId(), taxonomy.getName(), groups);
+    }
+
+    /** A filtered client wraps accounts in read-only copies with fresh uuids. */
+    private static String uuid(AssetPosition position) {
+        InvestmentVehicle vehicle = position.getInvestmentVehicle();
+        return (vehicle instanceof Account account ? ReadOnlyAccount.unwrap(account) : vehicle).getUUID();
+    }
+
+    /**
+     * An amount of the whole position for some of its shares, like PP's statement of assets. In double from the
+     * start: PP multiplies cents by scaled shares as longs, which overflows for large positions.
+     */
+    private static Money part(Money whole, long shares, long allShares) {
+        return shares == allShares ? whole
+            : Money.of(whole.getCurrencyCode(), Math.round((double) whole.getAmount() * shares / allShares));
+    }
+
+    private static CashHoldingItem part(CashHoldingItem a, Money value, double part, double totalValue) {
+        double funds = PpNumberUtil.money(value);
+        return new CashHoldingItem(a.accountUuid(), a.name(), a.accountCurrency(), round2(a.balance() * part),
+            round2(funds), ReportSupport.share(funds, totalValue));
+    }
+
+    private static HoldingItem part(HoldingItem h, LazySecurityPerformanceRecord rec, long shares, long allShares,
+                                    Money value, Money cost, Money gain, double totalValue) {
+        double marketValue = PpNumberUtil.money(value);
+        return new HoldingItem(
+            h.securityUuid(), h.name(), h.isin(), h.wkn(), h.ticker(), h.securityCurrency(),
+            PpNumberUtil.shares(shares), h.currentPrice(), h.currentPriceDate(),
+            round2(marketValue),
+            round2(PpNumberUtil.money(cost)),
+            h.averagePurchasePrice(),
+            round2(PpNumberUtil.money(gain)),
+            h.unrealizedGainPct(),
+            round2(PpNumberUtil.money(part(rec.getRealizedCapitalGains(CostMethod.FIFO).getCapitalGains(), shares, allShares))),
+            round2(PpNumberUtil.money(part(rec.getDelta(), shares, allShares))),
+            h.totalGainPct(), h.ttwror(), h.irr(), h.closed(),
+            ReportSupport.share(marketValue, totalValue),
+            round2(PpNumberUtil.money(part(rec.getSumOfDividends(), shares, allShares))),
+            h.retired(), h.negativeShares());
     }
 }

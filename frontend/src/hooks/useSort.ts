@@ -90,6 +90,18 @@ export function byText<T>(get: (row: T) => string | null | undefined): Comparato
   return (a, b) => (get(a) ?? '').localeCompare(get(b) ?? '');
 }
 
+/** Sorted copy of `rows`; `useSortedRows` for a component's one list. */
+export function sortRows<T, F extends string>(
+  rows: readonly T[],
+  { sortBy, sortDir }: Pick<SortState<F>, 'sortBy' | 'sortDir'>,
+  comparators: Record<F, Comparator<T>>,
+  tiebreak?: Comparator<T>,
+): T[] {
+  const dir = sortDir === 'asc' ? 1 : -1;
+  const cmp = comparators[sortBy];
+  return rows.slice().sort((a, b) => cmp(a, b) * dir || (tiebreak ? tiebreak(a, b) : 0));
+}
+
 /**
  * Client-side sorting for lists the backend returns whole. Keep `comparators` and `tiebreak`
  * at module level so the memo holds.
@@ -101,9 +113,8 @@ export function useSortedRows<T, F extends string>(
   tiebreak?: Comparator<T>,
 ): T[] {
   const { sortBy, sortDir } = sort;
-  return useMemo(() => {
-    const dir = sortDir === 'asc' ? 1 : -1;
-    const cmp = comparators[sortBy];
-    return (rows ?? []).slice().sort((a, b) => cmp(a, b) * dir || (tiebreak ? tiebreak(a, b) : 0));
-  }, [rows, sortBy, sortDir, comparators, tiebreak]);
+  return useMemo(
+    () => sortRows(rows ?? [], { sortBy, sortDir }, comparators, tiebreak),
+    [rows, sortBy, sortDir, comparators, tiebreak],
+  );
 }
