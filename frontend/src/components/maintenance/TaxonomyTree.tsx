@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
 import {
   ArrowRight,
+  ArrowUpDown,
   ChevronDown,
   ChevronRight,
   ChevronsDownUp,
@@ -51,6 +52,7 @@ export interface TaxonomyTreeProps {
   onRequestDelete: (entry: FlatCategory) => void;
   onMove: (categoryId: string, parentId: string, position: number) => void;
   onOpenQuickAssign: () => void;
+  onSort: () => void;
 }
 
 /**
@@ -75,6 +77,7 @@ export function TaxonomyTree({
   onRequestDelete,
   onMove,
   onOpenQuickAssign,
+  onSort,
 }: TaxonomyTreeProps) {
   const { t } = useTranslation();
   const { locale } = usePortfolio();
@@ -249,6 +252,19 @@ export function TaxonomyTree({
             ) : (
               <ChevronsDownUp className="h-4 w-4" aria-hidden="true" />
             )}
+          </Button>
+        )}
+        {activeFlat.length > 1 && !readOnly && !isFiltering && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="iconSm"
+            onClick={onSort}
+            aria-label={t('data.taxonomies.sortTitle')}
+            title={t('data.taxonomies.sortTitle')}
+            className="shrink-0"
+          >
+            <ArrowUpDown className="h-4 w-4" aria-hidden="true" />
           </Button>
         )}
       </div>

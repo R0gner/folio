@@ -858,6 +858,18 @@ export interface ImportFileProgress {
   file: ImportedFileSummary;
 }
 
+export interface ImportNewSecurity {
+  /** Names it in 'securities' of the import; the same in every document */
+  key: string;
+  name: string | null;
+  isin: string | null;
+  wkn: string | null;
+  ticker: string | null;
+  currency: string | null;
+  /** Security of the file its bookings go to; null: the import creates a new one */
+  securityUuid: string | null;
+}
+
 export interface ImportProblem {
   /** unsupported, unreadable, missing-field, missing-security, invalid-value, row-too-short or other */
   code: string;
@@ -878,6 +890,8 @@ export interface ImportResponse {
   skippedDuplicates: number;
   files: ImportedFileSummary[];
   items: ImportedItemPreview[];
+  /** Securities the file did not know before the import, in order of the items */
+  newSecurities: ImportNewSecurity[];
 }
 
 export interface ImportResult {
@@ -927,6 +941,8 @@ export interface ImportedItemPreview {
   ticker: string | null;
   /** The file does not have this security yet: booking the item creates it from the document's data */
   newSecurity: boolean;
+  /** newSecurities[].key of its security, also when that is assigned to one of the file; null when the file knows it */
+  newSecurityKey: string | null;
   shares: number;
   amount: number;
   fees: number;
@@ -1967,6 +1983,7 @@ export interface StructureAssignment {
   name: string;
   kind: string;
   weight: number;
+  usedForRebalancing: boolean;
 }
 
 export interface StructureCategory {

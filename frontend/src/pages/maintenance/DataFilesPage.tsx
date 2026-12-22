@@ -4,7 +4,8 @@ import { ArrowRightLeft, Check, Download, FileText, Info, Lock } from 'lucide-re
 import { useTranslation } from 'react-i18next';
 import type { LockedPortfolioFile, PortfolioFileSummary } from '@/api/types';
 import { FileUnlockForm, PortfolioFileImport } from '@/components/domain/FileUnlock';
-import { EditorPane, FieldRow, MaskLayout } from '@/components/maintenance/MaskLayout';
+import { EditorPane, FieldRow, MaskFrame, MaskLayout } from '@/components/maintenance/MaskLayout';
+import { MaskList } from '@/components/maintenance/MaskList';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/Badge';
@@ -14,7 +15,6 @@ import { BottomSheet } from '@/components/ui/Dialog';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
 import { Notice } from '@/components/ui/Notice';
-import { PagedList } from '@/components/ui/PagedList';
 import { MutationError } from '@/components/ui/QueryState';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
 import { Snackbar } from '@/components/ui/Snackbar';
@@ -100,11 +100,15 @@ export function DataFilesPage() {
               }}
             />
           ) : lockedFile ? (
-            <PageSection key={lockedFile.id} detached title={lockedFile.name} className="pb-3.5 md:pb-5">
-              <div className="px-3.5 md:px-5 max-w-md">
+            <MaskFrame
+              key={lockedFile.id}
+              title={lockedFile.name}
+              subtitle={<p className="mt-0.5 text-xs text-fg-muted">{t('fileUnlock.locked')}</p>}
+            >
+              <div className="px-3.5 py-4 md:px-5">
                 <FileUnlockForm file={lockedFile} />
               </div>
-            </PageSection>
+            </MaskFrame>
           ) : (
             target && <MutationError mutation={{ isError: true, error: new Error(t('data.files.notFound')) }} />
           )
@@ -134,43 +138,31 @@ function FileList({
     [files, locked, locale],
   );
   return (
-    <PagedList
+    <MaskList
       rows={rows}
-      rowType="object"
-      getRowKey={(f) => f.id}
-      getRowHref={(f) => dataFilePath(f.id)}
-      onRowClick={(f) => onSelect(f.id)}
-      getRowAriaLabel={(f) => `${f.name} ${'baseCurrency' in f ? f.baseCurrency : t('fileUnlock.locked')}`}
-      getRowClassName={(f) => (f.id === selected ? 'bg-accent/10' : undefined)}
-      emptyTitle={t('data.files.none')}
-      columns={[
-        {
-          id: 'name',
-          header: t('data.files.name'),
-          fill: true,
-          cell: (f) => (
-            <>
-              <div className="flex items-center gap-1.5 min-w-0">
-                {!('baseCurrency' in f) && <Lock className="h-3.5 w-3.5 shrink-0 text-fg-muted" aria-hidden="true" />}
-                <span className="font-medium text-fg truncate">{f.name}</span>
-                {f.id === selectedFileId && (
-                  <Badge
-                    variant="accent"
-                    className={f.id === selected ? 'shrink-0 bg-surface border border-accent/40' : 'shrink-0'}
-                  >
-                    {t('data.files.active')}
-                  </Badge>
-                )}
-              </div>
-              <div className="text-[11px] text-fg-muted truncate tabular-nums">
-                {'baseCurrency' in f
-                  ? [f.baseCurrency, t('data.files.bookings', { count: f.transactionsCount })].join(' · ')
-                  : t('fileUnlock.locked')}
-              </div>
-            </>
-          ),
-        },
+      getKey={(f) => f.id}
+      getHref={(f) => dataFilePath(f.id)}
+      selected={selected}
+      onSelect={onSelect}
+      name={(f) => f.name}
+      badge={(f) =>
+        !('baseCurrency' in f) ? (
+          <Lock className="h-3.5 w-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
+        ) : f.id === selectedFileId && (
+          <Badge
+            variant="accent"
+            className={f.id === selected ? 'shrink-0 bg-surface border border-accent/40' : 'shrink-0'}
+          >
+            {t('data.files.active')}
+          </Badge>
+        )
+      }
+      facts={(f) => [
+        'baseCurrency' in f
+          ? [f.baseCurrency, t('data.files.bookings', { count: f.transactionsCount })].join(' · ')
+          : t('fileUnlock.locked'),
       ]}
+      emptyTitle={t('data.files.none')}
     />
   );
 }

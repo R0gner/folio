@@ -185,9 +185,16 @@ export interface ImportRequestTarget {
   accountUuids: string[];
 }
 
+/** Form field `securities`: a security of the file for one only the documents name. */
+export interface ImportRequestSecurity {
+  key: string;
+  securityUuid: string;
+}
+
 /** Where an import goes and PP's options for all its entries. */
 export interface ImportSettings {
   targets: ImportRequestTarget[];
+  securities: ImportRequestSecurity[];
   convertToDelivery: boolean;
   removeDividends: boolean;
   importNotes: boolean;
@@ -195,6 +202,7 @@ export interface ImportSettings {
 
 function appendImportSettings(fd: FormData, settings: ImportSettings): void {
   fd.append('targets', JSON.stringify(settings.targets));
+  fd.append('securities', JSON.stringify(settings.securities));
   fd.append('convertToDelivery', String(settings.convertToDelivery));
   fd.append('removeDividends', String(settings.removeDividends));
   fd.append('importNotes', String(settings.importNotes));

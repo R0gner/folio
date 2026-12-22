@@ -7,7 +7,8 @@ import { AttributeFields } from '@/components/maintenance/AttributeFields';
 import { ClassificationTab } from '@/components/maintenance/ClassificationTab';
 import { FeedSettingsFields, FeedTestNotices } from '@/components/maintenance/FeedSettingsFields';
 import { FindSourceStep } from '@/components/maintenance/FindSourceStep';
-import { EditorPane, FieldRow, MaskLayout, NoteField, NumberField } from '@/components/maintenance/MaskLayout';
+import { MaskList } from '@/components/maintenance/MaskList';
+import { EditorPane, FieldRow, MaskFrame, MaskLayout, NoteField, NumberField } from '@/components/maintenance/MaskLayout';
 import { SecurityOfferStep } from '@/components/maintenance/SecurityOfferStep';
 import { SecuritySearchStep } from '@/components/maintenance/SecuritySearchStep';
 import { WatchlistField } from '@/components/maintenance/WatchlistField';
@@ -105,7 +106,7 @@ export function DataSecuritiesPage({ create, findSource }: { create?: 'search' |
                 actionsLayout="inline"
                 actionsHiddenOnMobile
                 actions={
-                  <PrimaryAction label={t('data.securities.new')} onClick={() => openNew()} disabled={Boolean(writeLock || create)} title={writeLock} fab={!target && !create} />
+                  <PrimaryAction label={t('data.securities.new')} onClick={() => openNew()} disabled={Boolean(writeLock)} title={writeLock} fab={!target && !create} />
                 }
               />
             }
@@ -154,10 +155,9 @@ function NewSecurityStep({
   // Nothing found could be saved, so there is no search either (read-only, demo).
   if (writeLock) {
     return (
-      <PageSection className="px-3.5 py-3 md:px-5 md:py-4 space-y-3">
-        <PageHeader variant="pane" title={t('data.securities.new')} />
-        <Notice tone="warning">{writeLock}</Notice>
-      </PageSection>
+      <MaskFrame title={t('data.securities.new')}>
+        <Notice tone="warning" className="mx-3.5 my-4 md:mx-5">{writeLock}</Notice>
+      </MaskFrame>
     );
   }
   if (step === 'search') return <SecuritySearchStep flow={flow} />;
@@ -209,34 +209,19 @@ function SecurityList({
           ),
         }}
       />
-      <PagedList
+      <MaskList
         rows={rows}
-        getRowKey={(i) => i.uuid}
-        rowType="object"
-        getRowHref={(i) => dataSecurityPath(i.uuid)}
-        onRowClick={(i) => onSelect(i.uuid)}
-        getRowAriaLabel={(i) => [i.name, i.retired ? t('accounts.retired') : '', [i.isin, i.ticker, i.currency].filter(Boolean).join(' · ')].filter(Boolean).join(' ')}
-        getRowClassName={(i) => (i.uuid === selectedUuid ? 'bg-accent/10' : undefined)}
-        emptyTitle={t(attentionOnly && !search ? 'quoteStatus.allFine' : 'data.securities.none')}
-        columns={[
-          {
-            id: 'name',
-            header: t('data.securities.name'),
-            fill: true,
-            cell: (i) => (
-              <>
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="font-medium text-fg truncate">{i.name}</span>
-                  {i.retired && <Badge className="shrink-0">{t('accounts.retired')}</Badge>}
-                </div>
-                <div className="text-[11px] text-fg-muted truncate">
-                  {[i.isin, i.ticker, i.currency].filter(Boolean).join(' · ')}
-                </div>
-                <QuoteStatusLine status={statusOf.get(i.uuid)} locale={locale} />
-              </>
-            ),
-          },
+        getKey={(i) => i.uuid}
+        getHref={(i) => dataSecurityPath(i.uuid)}
+        selected={selectedUuid}
+        onSelect={onSelect}
+        name={(i) => i.name}
+        badge={(i) => i.retired && <Badge className="shrink-0">{t('accounts.retired')}</Badge>}
+        facts={(i) => [
+          [i.isin, i.ticker, i.currency].filter(Boolean).join(' · '),
+          <QuoteStatusLine key="quotes" status={statusOf.get(i.uuid)} locale={locale} />,
         ]}
+        emptyTitle={t(attentionOnly && !search ? 'quoteStatus.allFine' : 'data.securities.none')}
       />
     </>
   );
@@ -246,9 +231,9 @@ function QuoteStatusLine({ status, locale }: { status: SecurityQuoteStatus | und
   const { t } = useTranslation();
   if (!status) return null;
   return (
-    <div className={cn('text-[11px] truncate', status.needsAttention ? 'text-warning' : 'text-fg-muted')}>
+    <span className={cn(status.needsAttention && 'text-warning')}>
       {quoteStatusText(t, status, locale)}
-    </div>
+    </span>
   );
 }
 
@@ -320,6 +305,7 @@ function SecurityEditor({
     <div>
       <PageSection className="px-3.5 py-3 md:px-5 md:pt-4 md:pb-3 md:rounded-b-none border-b-0">
         <PageHeader
+          // folio-allow mask-title: the tabs below are part of the head, the mask is the open tab
           variant="pane"
           title={security.name}
           adornment={security.retired && <Badge className="shrink-0">{t('accounts.retired')}</Badge>}

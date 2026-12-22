@@ -4,7 +4,6 @@ import {
   CheckCircle2,
   FileSpreadsheet,
   FileText,
-  Search,
   X,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -18,7 +17,6 @@ import type { DataTableColumn } from '@/components/ui/DataTable';
 import { FormField } from '@/components/ui/FormField';
 import { PagedList } from '@/components/ui/PagedList';
 import { ProgressBar } from '@/components/ui/ProgressBar';
-import { Notice } from '@/components/ui/Notice';
 import { ErrorBanner } from '@/components/ui/QueryState';
 import {
   Select,
@@ -28,6 +26,7 @@ import {
   SelectValue,
 } from '@/components/ui/Select';
 import { ImportFileStatus, ImportProblems } from '@/components/domain/ImportFileStatus';
+import { ImportNewSecurities } from '@/components/domain/ImportNewSecurities';
 import { ImportOptionFields } from '@/components/domain/ImportOptionFields';
 import { ImportTargetFields } from '@/components/domain/ImportTargetFields';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
@@ -40,6 +39,7 @@ import { errorMessage } from '@/lib/errors';
 import { formatCurrency, formatDate, formatShares } from '@/lib/format';
 import { shareCountText } from '@/lib/shareCount';
 import { chooseAll, isChosen, summarizeChoice, type ImportChoice } from '@/lib/importChoice';
+import { recallImportSecurities, rememberImportSecurities, toRequestSecurities, type ImportSecurities } from '@/lib/importSecurity';
 import {
   DEFAULT_IMPORT_OPTIONS,
   isImportOptions,
@@ -59,8 +59,10 @@ export interface PausedImport {
   files: File[];
   csvPreset: CsvImportPreset;
   targets: ImportTargets;
+  securities: ImportSecurities;
   choice: ImportChoice;
-  isin: string;
+  /** What is searched, and for which of the documents' securities. */
+  search: { text: string; key: string };
 }
 
 interface ImportModalProps {
@@ -92,6 +94,10 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
   const [fileKind, setFileKind] = useState<'pdf' | 'csv' | null>(null);
   const [csvPreset, setCsvPreset] = useState<CsvImportPreset>(resumed?.csvPreset ?? 'auto');
   const [targets, setTargets] = useState<ImportTargets>(resumed?.targets ?? {});
+  const picked = usePickedSecurity(IMPORT_RETURN);
+  const [securities, setSecurities] = useState<ImportSecurities>(() =>
+    resumed ? { ...resumed.securities, ...(picked && { [resumed.search.key]: picked }) } : {},
+  );
   const [options, setOptions] = usePersistentState('folio.import.options', DEFAULT_IMPORT_OPTIONS, {
     storage: 'local',
     isValid: isImportOptions,
@@ -118,6 +124,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
     setCsvPreset('auto');
     setChoice({});
     setTargets({});
+    setSecurities({});
     setLocalError(null);
     setPreview(null);
     setCommitted(null);
@@ -140,6 +147,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
       opts?: {
         preset?: CsvImportPreset;
         targets?: ImportTargets;
+        securities?: ImportSecurities;
         options?: ImportOptions;
       },
     ) => {
@@ -163,7 +171,11 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
           },
           preset: kind === 'csv' ? (opts?.preset ?? csvPreset) : undefined,
           dryRun: true,
-          settings: { ...(opts?.options ?? options), targets: toRequestTargets(opts?.targets ?? targets) },
+          settings: {
+            ...(opts?.options ?? options),
+            targets: toRequestTargets(opts?.targets ?? targets),
+            securities: toRequestSecurities(opts?.securities ?? securities),
+          },
         },
         {
           onSuccess: (res) => {
@@ -175,13 +187,15 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
         },
       );
     },
-    [csvPreset, mutateImport, options, targets],
+    [csvPreset, mutateImport, options, securities, targets],
   );
 
-  const changeTargets = useCallback(
-    (next: ImportTargets) => {
-      setTargets(next);
-      if (selectedFiles.length > 0 && fileKind) runPreview(selectedFiles, fileKind, { targets: next });
+  /** Other targets or securities: duplicates depend on both, so the preview is computed again. */
+  const changeDestination = useCallback(
+    (next: { targets?: ImportTargets; securities?: ImportSecurities }) => {
+      if (next.targets) setTargets(next.targets);
+      if (next.securities) setSecurities(next.securities);
+      if (selectedFiles.length > 0 && fileKind) runPreview(selectedFiles, fileKind, next);
     },
     [fileKind, runPreview, selectedFiles],
   );
@@ -256,7 +270,11 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
   // A preview is recomputed while the previous one stays visible (dimmed), never blanked.
   const refreshing = analyzing && preview !== null;
 
-  // Pre-select the depot that belongs to each recognized bank (see lib/importTarget).
+  const hasNewSecurities = (preview?.newSecurities.length ?? 0) > 0;
+  const instruments = useInstrumentsQuery(hasNewSecurities).data?.instruments;
+
+  // Pre-select the depot that belongs to each recognized bank (see lib/importTarget), and the securities
+  // an earlier import was booked on.
   useEffect(() => {
     if (!preview || !selectedFileId || !fileKind) return;
     const found: Record<string, ImportTarget> = {};
@@ -265,10 +283,12 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
       const target = resolveImportTarget(selectedFileId, bank, activePortfolios, activeAccounts);
       if (target && (target.portfolioUuid !== portfolioUuid || target.accountUuids.length > 0)) found[key] = target;
     }
-    if (Object.keys(found).length === 0) return;
-    // Duplicates are looked for in the target, so the preview must be computed again.
-    changeTargets({ ...targets, ...found });
-  }, [activeAccounts, activePortfolios, changeTargets, fileKind, preview, selectedFileId, targets]);
+    const recalled = recallImportSecurities(selectedFileId, preview.newSecurities, securities, (uuid) =>
+      (instruments ?? []).some((i) => i.uuid === uuid),
+    );
+    if (Object.keys(found).length + Object.keys(recalled).length === 0) return;
+    changeDestination({ targets: { ...targets, ...found }, securities: { ...securities, ...recalled } });
+  }, [activeAccounts, activePortfolios, changeDestination, fileKind, instruments, preview, securities, selectedFileId, targets]);
 
   // Consume OS-provided files exactly once, after accounts load so the preview targets the
   // same default portfolio/account as a manual pick would.
@@ -291,12 +311,13 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
         files: selectedFiles,
         preset: fileKind === 'csv' ? csvPreset : undefined,
         dryRun: false,
-        settings: { ...options, targets: toRequestTargets(targets) },
+        settings: { ...options, targets: toRequestTargets(targets), securities: toRequestSecurities(securities) },
         items: summary.chosen,
       },
       {
         onSuccess: (res) => {
           setCommitted(res);
+          if (selectedFileId) rememberImportSecurities(selectedFileId, res.newSecurities);
           for (const group of targetGroups(res.files, targets)) {
             if (selectedFileId && group.bank && !group.single) rememberImportTarget(selectedFileId, group.bank, targetOf(group));
           }
@@ -305,18 +326,11 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
     );
   };
 
-  // PP finds a document's security by its ISIN, so one added in between is matched by the next preview.
+  // Only those of ticked entries; an assigned one stays, as its entries cannot be ticked if it does not fit.
   const newSecurities = useMemo(() => {
-    const byIsin = new Map<string, ImportPreviewItem>();
-    for (const it of preview?.items ?? []) {
-      if (it.newSecurity && it.isin && isChosen(it, choice) && !byIsin.has(it.isin)) byIsin.set(it.isin, it);
-    }
-    return [...byIsin.values()];
+    const used = new Set((preview?.items ?? []).filter((it) => isChosen(it, choice)).map((it) => it.newSecurityKey));
+    return (preview?.newSecurities ?? []).filter((s) => s.securityUuid || used.has(s.key));
   }, [preview, choice]);
-  const picked = usePickedSecurity(IMPORT_RETURN);
-  const instruments = useInstrumentsQuery(Boolean(picked)).data?.instruments;
-  const unmatched =
-    newSecurities.some((it) => it.isin === resumed?.isin) && instruments?.find((i) => i.uuid === picked);
 
   const error =
     localError ??
@@ -548,7 +562,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
                     accounts={activeAccounts}
                     onChange={(key, target) => {
                       const others = Object.fromEntries(Object.entries(targets).filter(([k]) => k !== key));
-                      changeTargets(target ? { ...others, [key]: target } : others);
+                      changeDestination({ targets: target ? { ...others, [key]: target } : others });
                     }}
                   />
                 )}
@@ -588,58 +602,23 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
                 {/* Preview Result */}
                 {preview && (
                   <div className="space-y-3">
-                    {unmatched && !refreshing && (
-                      <Notice tone="warning">
-                        {t('import.stillNew', { name: unmatched.name, isin: resumed?.isin })}
-                      </Notice>
-                    )}
                     {newSecurities.length > 0 && (
-                      <section className="rounded-lg border border-border overflow-hidden" aria-labelledby="import-new-securities">
-                        <div className="px-3 py-2.5">
-                          <h3 id="import-new-securities" className="text-xs font-semibold text-fg">
-                            {t('import.newSecurities')}
-                          </h3>
-                          <p className="mt-0.5 text-xs text-fg-muted">{t('import.newSecuritiesHint')}</p>
-                        </div>
-                        <PagedList
-                          rows={newSecurities}
-                          rowType="object"
-                          getRowKey={(it) => it.isin!}
-                          getRowAriaLabel={(it) => t('import.searchOnline', { name: it.securityName ?? it.isin })}
-                          isRowClickable={() => !committing}
-                          getRowHref={() => undefined}
-                          onRowClick={(it) =>
-                            onSearchSecurity({
-                              files: selectedFiles,
-                              csvPreset,
-                              targets,
-                              choice,
-                              isin: it.isin!,
-                            })
-                          }
-                          compact
-                          borderedTop
-                          columns={[
-                            {
-                              id: 'name',
-                              header: t('transactions.security'),
-                              fill: true,
-                              cell: (it) => (
-                                <>
-                                  <div className="truncate font-medium text-fg">{it.securityName ?? it.isin}</div>
-                                  <div className="text-[11px] text-fg-subtle truncate">{it.isin}</div>
-                                </>
-                              ),
-                            },
-                            {
-                              id: 'search',
-                              header: '',
-                              align: 'right',
-                              cell: () => <Search className="inline h-4 w-4 text-accent" aria-hidden="true" />,
-                            },
-                          ]}
-                        />
-                      </section>
+                      <ImportNewSecurities
+                        securities={newSecurities}
+                        instruments={instruments}
+                        disabled={committing}
+                        onAssign={(key, uuid) => changeDestination({ securities: { ...securities, [key]: uuid } })}
+                        onSearch={(security, text) =>
+                          onSearchSecurity({
+                            files: selectedFiles,
+                            csvPreset,
+                            targets,
+                            securities,
+                            choice,
+                            search: { text: text || (security.isin ?? security.name ?? ''), key: security.key },
+                          })
+                        }
+                      />
                     )}
                     {/* Extracted Items */}
                     <div

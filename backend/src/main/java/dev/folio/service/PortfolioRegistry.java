@@ -24,6 +24,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Function;
 import java.util.stream.Stream;
 import name.abuchen.portfolio.model.Client;
@@ -80,9 +81,13 @@ public class PortfolioRegistry implements AutoCloseable {
     /** Encrypted files Folio has no password for, by path. */
     private final ConcurrentHashMap<Path, LockedFile> locked = new ConcurrentHashMap<>();
     private final Map<String, WrongPasswords> wrongPasswords = new ConcurrentHashMap<>();
-    /** Held while a file gets its id; never wait for a portfolio's lock inside. */
-    private final Object registration = new Object();
-    private final Object unlocking = new Object();
+    /**
+     * Held while a file gets its id, through its whole parse; never wait for a portfolio's lock inside. A lock and not
+     * {@code synchronized}, like {@link #unlocking}: a virtual thread that waits inside a monitor keeps its carrier.
+     */
+    private final ReentrantLock registration = new ReentrantLock();
+    /** Held for one try of a password; the file's write lock may be waited for inside. */
+    private final ReentrantLock unlocking = new ReentrantLock();
     private final Clock clock;
     private final ScheduledExecutorService debounceExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "folio-watch-debounce");
@@ -211,11 +216,14 @@ public class PortfolioRegistry implements AutoCloseable {
     /** @param given password somebody entered for this file; null = the configured one, if any */
     private void load(Path file, char[] given) throws IOException {
         if (!Files.isRegularFile(file) || reloadRegistered(file)) return;
-        synchronized (registration) {
+        registration.lock();
+        try {
             if (!pathToId.containsKey(file)) {
                 registerFile(file, given);
                 return;
             }
+        } finally {
+            registration.unlock();
         }
         reloadRegistered(file); // registered by another thread meanwhile
     }
@@ -331,7 +339,8 @@ public class PortfolioRegistry implements AutoCloseable {
      * after a restart the file is locked again. A file that is open already is answered as it is.
      */
     public FileSummary unlock(String fileId, char[] password) throws IOException {
-        synchronized (unlocking) { // one try at a time, so parallel ones cannot pass the limit
+        unlocking.lock(); // one try at a time, so parallel ones cannot pass the limit
+        try {
             Path file = locked.entrySet().stream().filter(e -> e.getValue().id().equals(fileId))
                 .map(Map.Entry::getKey).findFirst().orElse(null);
             if (file == null) return summary(require(fileId).fileId());
@@ -357,6 +366,8 @@ public class PortfolioRegistry implements AutoCloseable {
             }
             wrongPasswords.remove(fileId);
             return summary(require(fileId).fileId());
+        } finally {
+            unlocking.unlock();
         }
     }
 
@@ -374,9 +385,12 @@ public class PortfolioRegistry implements AutoCloseable {
         Path normalized = path.toAbsolutePath().normalize();
         String id = pathToId.get(normalized);
         if (id == null) {
-            synchronized (registration) {
+            registration.lock();
+            try {
                 LockedFile gone = Files.exists(normalized) ? null : locked.remove(normalized);
                 if (gone != null) legacyIds.remove(gone.id());
+            } finally {
+                registration.unlock();
             }
             return;
         }

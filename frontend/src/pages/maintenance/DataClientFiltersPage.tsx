@@ -52,10 +52,8 @@ export function DataClientFiltersPage() {
           header={
             <PageHeader
               variant="detail"
-              backLabel={t('data.accounts.backToAccounts')}
+              compact
               title={t('data.groups.title')}
-              actionsLayout="inline"
-              actionsHiddenOnMobile
               actions={
                 <PrimaryAction label={t('data.groups.new')} onClick={() => open(NEW)} disabled={Boolean(writeLock)} title={writeLock} fab={!target} />
               }

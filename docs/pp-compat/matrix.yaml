@@ -1767,14 +1767,20 @@ features:
     status: n/a
     since: null
   edit:
-    status: partial
-    since: 0.2.1
+    status: done
+    since: 0.3.4
+    history:
+    - v: 0.2.1
+      status: partial
     note: Vorschau, Depot und ein Konto je Währung, je Bank oder Datei; Einträge einzeln wählbar (Duplikate abgewählt, Fehler gesperrt wie in PP); Optionen Einlieferung statt Kauf, Dividende entnehmen, Notizen;
-      Gegenkonto von Umbuchungen automatisch; keine Wertpapierzuordnung
+      Gegenkonto von Umbuchungen automatisch
   api:
-    status: partial
-    since: 0.2.1
-    note: dryRun, skipDuplicates, items (einzelne Einträge), targets (Depot/Konten je Dokument oder Bank), convertToDelivery, removeDividends, importNotes; keine Wertpapierzuordnung
+    status: done
+    since: 0.3.4
+    history:
+    - v: 0.2.1
+      status: partial
+    note: dryRun, skipDuplicates, items (einzelne Einträge), targets (Depot/Konten je Dokument oder Bank), convertToDelivery, removeDividends, importNotes, securities (Zuordnung)
   sources:
   - 'handbuch: en/reference/file/import/pdf-import.md'
   - 'client: ReviewExtractedItemsPage, ImportController'
@@ -1789,14 +1795,17 @@ features:
     status: n/a
     since: null
   edit:
-    status: partial
-    since: 0.2.1
-    note: Neue Wertpapiere werden automatisch angelegt (ab 0.2.8 einmal je Import statt je Dokument); ab 0.3.4 nennt die Vorschau neue Wertpapiere mit ISIN und führt je Wertpapier zur Online-Suche mit Kursquelle;
-      keine manuelle Zuordnung zu bestehenden
+    status: done
+    since: 0.3.4
+    history:
+    - v: 0.2.1
+      status: partial
+    note: Neue Wertpapiere werden automatisch angelegt (ab 0.2.8 einmal je Import statt je Dokument); ab 0.3.4 nennt die Vorschau neue Wertpapiere und führt je Wertpapier zur Online-Suche mit Kursquelle;
+      Zuordnung zu einem bestehenden wählbar und für den nächsten Import gemerkt
   api:
     status: partial
     since: 0.2.1
-    note: Wie UI (newSecurity je Eintrag, ab 0.3.4); keine Kursquelle für neue Wertpapiere, außer vorher mit instrument.createFromSearch angelegt
+    note: Wie UI (newSecurities, securities); keine Kursquelle für neue Wertpapiere, außer vorher mit instrument.createFromSearch angelegt
   sources:
   - 'handbuch: en/reference/file/import/pdf-import.md'
   - 'client: SelectSecurityPage'
@@ -2321,14 +2330,19 @@ features:
     status: n/a
     since: null
   edit:
-    status: partial
-    since: 0.3.0
-    note: Anlegen (leer/Vorlage), umbenennen, löschen in der Klassifizierungsmaske; kein Kopieren, keine Reihenfolge
+    status: done
+    since: 0.4.0
+    note: Anlegen (leer/Vorlage), kopieren, umbenennen, löschen und Reihenfolge unter Verwaltung → Klassifizierungen
+    history:
+    - v: 0.3.0
+      status: partial
   api:
-    status: partial
-    since: 0.2.8
-    note: taxonomy.create (leer/PP-Vorlage), taxonomy.update (umbenennen), taxonomy.delete; kein Kopieren (PP Taxonomy.copy) und keine Reihenfolge der Klassifizierungen (PP swapTaxonomy); Kategorien-Reihenfolge
-      nur via category.update
+    status: done
+    since: 0.4.0
+    note: taxonomy.create (leer/PP-Vorlage), taxonomy.copy, taxonomy.update (umbenennen), taxonomy.reorder, taxonomy.delete
+    history:
+    - v: 0.2.8
+      status: partial
   sources:
   - 'handbuch: en/reference/view/taxonomies/managing-taxonomies.md'
   - 'core: TaxonomyTemplate'
@@ -2344,9 +2358,12 @@ features:
     status: n/a
     since: null
   edit:
-    status: partial
-    since: 0.3.0
-    note: Anlegen, umbenennen, färben, Zielgewicht, verschieben (Elternkategorie), löschen; Sortieren nur per API
+    status: done
+    since: 0.4.0
+    note: Anlegen, umbenennen, färben, Zielgewicht, verschieben (Elternkategorie), löschen; sortieren von Hand, nach Name und nach Wert
+    history:
+    - v: 0.3.0
+      status: partial
   api:
     status: done
     since: 0.2.8
@@ -2392,16 +2409,17 @@ features:
   weight: 2
   pp_since: vor 2021
   view:
-    status: partial
+    status: done
     since: 0.4.0
-    note: Reiter „Rebalancing“ unter Allokation; „Für Rebalancing verwenden“ wird beachtet, aber nicht gesetzt
+    note: Reiter „Rebalancing“ unter Allokation
   edit:
-    status: open
-    since: null
-  api:
-    status: partial
+    status: done
     since: 0.4.0
-    note: Soll/Ist, Abweichung und Umschichtungsbetrag/-stück; „Für Rebalancing verwenden“ wird beachtet, aber nicht gesetzt
+    note: Sollgewichte und „Für Rebalancing verwenden“ je Wertpapier und Konto in der Klassifizierungsmaske
+  api:
+    status: done
+    since: 0.4.0
+    note: Soll/Ist, Abweichung und Umschichtungsbetrag/-stück; „Für Rebalancing verwenden“ per taxonomy.setRebalancing
   sources:
   - 'handbuch: en/reference/view/taxonomies/using-taxonomies.md, en/getting-started/rebalancing.md'
   - 'client: ReBalancingViewer, TaxonomyModel'

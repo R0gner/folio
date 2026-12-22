@@ -1,10 +1,7 @@
 import { useCallback, useEffect, useRef, type ReactNode } from 'react';
-import { ArrowLeft } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/Button';
 import { EditableTitle, type EditableTitleProps } from '@/components/ui/EditableTitle';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { useBack } from '@/hooks/useAppNavigation';
+import { BackBar } from '@/components/ui/SplitView';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { cn } from '@/lib/cn';
 
@@ -40,8 +37,10 @@ interface PageHeaderProps {
   tabs?: ReactNode;
   /** Detail only: data not there yet; keeps frame and back button, shows a title placeholder. */
   loading?: boolean;
-  /** Detail only: optional custom label for the desktop back button (defaults to `controls.back`). */
-  backLabel?: string;
+  /** Detail only: the title has the size of an overview's, for management pages that are opened from a ⋯ menu. */
+  compact?: boolean;
+  /** Pane only: `h1` when the pane is the whole page (a mask without a list). */
+  as?: 'h1' | 'h2';
   /** Detail/pane only: enables inline title renaming via `EditableTitle` while preserving scroll-observer takeover. */
   editableTitle?: Omit<EditableTitleProps, 'value' | 'as' | 'pageTitle'>;
   className?: string;
@@ -55,29 +54,22 @@ export function PageHeader({ variant = 'section', loading, ...props }: PageHeade
   if (variant === 'section') return <SectionHeader {...props} />;
   if (loading) {
     return (
-      <DetailFrame backLabel={props.backLabel} className={props.className}>
+      <DetailFrame className={props.className}>
         <Skeleton className="h-10 w-64" />
       </DetailFrame>
     );
   }
   // Error state of a detail page: keep the frame and back button, nothing to title.
   if (variant === 'detail' && !props.title) {
-    return <DetailFrame backLabel={props.backLabel} className={props.className}>{null}</DetailFrame>;
+    return <DetailFrame className={props.className}>{null}</DetailFrame>;
   }
   return <LargeTitleHeader framed={variant === 'detail'} {...props} />;
 }
 
-function DetailFrame({ backLabel, className, children }: { backLabel?: string; className?: string; children: ReactNode }) {
-  const { t } = useTranslation();
-  const back = useBack();
+function DetailFrame({ className, children }: { className?: string; children: ReactNode }) {
   return (
     <div className={cn(BAR, className)}>
-      <div className="hidden md:flex items-center gap-2 mb-2">
-        <Button variant="ghost" size="sm" onClick={back} className="-ml-2 h-8">
-          <ArrowLeft className="h-4 w-4" />
-          {backLabel ?? t('controls.back')}
-        </Button>
-      </div>
+      <BackBar />
       {children}
     </div>
   );
@@ -227,13 +219,16 @@ function LargeTitleHeader({
   adornment,
   actions,
   actionsLayout = 'inline',
-  backLabel,
+  compact = false,
+  as,
   editableTitle,
   className,
 }: PageHeaderProps & { framed: boolean }) {
   const { setDetailTitle, setLargeTitleInView } = usePortfolio();
   const titleRef = useTitleInView<HTMLDivElement>(setLargeTitleInView);
-  const Heading = framed ? 'h1' : 'h2';
+  const Heading = as ?? (framed ? 'h1' : 'h2');
+  // As large as an overview's title, except for the name of an object that is a page of its own.
+  const size = framed && !compact ? 'text-xl md:text-2xl' : 'text-xl';
   const stack = actionsLayout === 'stack';
 
   useEffect(() => {
@@ -246,19 +241,21 @@ function LargeTitleHeader({
       <div
         className={cn(
           stack
-            ? 'flex flex-col gap-3 @[34rem]:flex-row @[34rem]:items-start @[34rem]:justify-between'
-            : 'flex items-start justify-between gap-3',
+            ? 'flex flex-col gap-3 @[34rem]:flex-row @[34rem]:justify-between'
+            : 'flex justify-between gap-3',
+          // Title and buttons share a centre line; with a second line below the title, the buttons stay beside the title.
+          subtitle ? (stack ? '@[34rem]:items-start' : 'items-start') : stack ? '@[34rem]:items-center' : 'items-center',
         )}
       >
         <div className="min-w-0 flex-1">
           <div ref={titleRef} className="flex items-center gap-2 min-w-0">
             {leading}
             {editableTitle ? (
-              <EditableTitle value={title} as={framed ? 'h1' : 'h2'} pageTitle {...editableTitle} />
+              <EditableTitle value={title} as={Heading} pageTitle headingClassName={size} {...editableTitle} />
             ) : (
               <Heading
                 data-page-title
-                className="text-xl md:text-2xl font-semibold tracking-tight text-fg line-clamp-2 break-words"
+                className={cn(size, 'font-semibold tracking-tight text-fg line-clamp-2 break-words')}
               >
                 {renderBreakableTitle(title)}
               </Heading>
@@ -276,5 +273,5 @@ function LargeTitleHeader({
     </div>
   );
 
-  return framed ? <DetailFrame backLabel={backLabel} className={className}>{header}</DetailFrame> : header;
+  return framed ? <DetailFrame className={className}>{header}</DetailFrame> : header;
 }

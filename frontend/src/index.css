@@ -118,6 +118,22 @@ body {
 html {
   scrollbar-gutter: stable;
 }
+/* The gutter shows the page's background; beside the top bar (h-12 / md:h-14, last pixel its border) it goes on with
+   the bar instead of ending it a few pixels before the window's edge. */
+@media screen {
+  html:has(#folio-main) {
+    --folio-bar: 3rem;
+    background-image: linear-gradient(
+      var(--folio-surface) calc(var(--folio-bar) - 1px),
+      var(--folio-border) 0 var(--folio-bar),
+      transparent 0
+    );
+    background-attachment: fixed;
+    @variant md {
+      --folio-bar: 3.5rem;
+    }
+  }
+}
 
 /* Keyboard focus and scrollIntoView stop below the sticky top bar (h-12 / md:h-14) and, on pages
    with page tabs, below the tab bar sticking under it, so a focused control is never hidden. */

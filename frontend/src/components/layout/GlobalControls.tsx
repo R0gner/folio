@@ -42,78 +42,75 @@ function FilterControls({ filters }: { filters: boolean }) {
   const fileSwitcher = files.length + locked.length > 1 && selectedFileId !== null;
   if (!fileSwitcher && !filters) return null;
 
+  // The names give way when the bar is full, so that no button behind them leaves the screen.
   return (
-    <>
-      {/* The names give way when the bar is full, so that no button behind them leaves the screen. */}
-      <div className="flex min-w-0 items-center gap-2">
-        {fileSwitcher && (
-          <Select
-            value={selectedFileId}
-            onValueChange={(id) => {
-              const file = locked.find((f) => f.id === id);
-              opensUnlock.current = Boolean(file);
-              if (file) setUnlocking(file);
-              else setSelectedFileId(id);
-            }}
-            disabled={unsaved}
-          >
-            <SelectTrigger
-              size="sm"
-              aria-label={t('controls.portfolioFile')}
-              title={unsaved ? t('controls.fileLockedUnsaved') : undefined}
-              className="min-w-0 max-w-24 lg:max-w-[170px]"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent
-              onCloseAutoFocus={(e) => {
-                // The password field takes the focus, not the closed switcher.
-                if (opensUnlock.current) e.preventDefault();
-                opensUnlock.current = false;
-              }}
-            >
-              {files.map((f) => (
-                <SelectItem key={f.id} value={f.id}>
-                  {f.name}
-                </SelectItem>
-              ))}
-              {locked.map((f) => (
-                <SelectItem key={f.id} value={f.id}>
-                  <span className="flex items-center gap-1.5 text-fg-muted">
-                    <Lock className="h-3.5 w-3.5 shrink-0" role="img" aria-label={t('fileUnlock.locked')} />
-                    {f.name}
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
-        <FileUnlockSheet file={unlocking} onClose={() => setUnlocking(null)} />
-
-        {filters && (
-        <>
-        <Select value={depotFilter} onValueChange={setDepotFilter}>
+    <div className="flex min-w-0 items-center gap-2">
+      {fileSwitcher && (
+        <Select
+          value={selectedFileId}
+          onValueChange={(id) => {
+            const file = locked.find((f) => f.id === id);
+            opensUnlock.current = Boolean(file);
+            if (file) setUnlocking(file);
+            else setSelectedFileId(id);
+          }}
+          disabled={unsaved}
+        >
           <SelectTrigger
             size="sm"
-            aria-label={t('controls.depotFilter')}
-            title={depotFilter === 'all' ? undefined : (nameOf(depotFilter) ?? undefined)}
-            className="min-w-0 max-w-28 lg:max-w-[200px]"
+            aria-label={t('controls.portfolioFile')}
+            title={unsaved ? t('controls.fileLockedUnsaved') : undefined}
+            className="min-w-0 max-w-24 lg:max-w-[170px]"
           >
-            <SelectValue placeholder={t('controls.allDepots')} />
+            <SelectValue />
           </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t('controls.allDepots')}</SelectItem>
-            {groups.length > 0 && <SelectSeparator />}
-            <ScopeSelectItems groups={groups} />
+          <SelectContent
+            onCloseAutoFocus={(e) => {
+              // The password field takes the focus, not the closed switcher.
+              if (opensUnlock.current) e.preventDefault();
+              opensUnlock.current = false;
+            }}
+          >
+            {files.map((f) => (
+              <SelectItem key={f.id} value={f.id}>
+                {f.name}
+              </SelectItem>
+            ))}
+            {locked.map((f) => (
+              <SelectItem key={f.id} value={f.id}>
+                <span className="flex items-center gap-1.5 text-fg-muted">
+                  <Lock className="h-3.5 w-3.5 shrink-0" role="img" aria-label={t('fileUnlock.locked')} />
+                  {f.name}
+                </span>
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
+      )}
+      <FileUnlockSheet file={unlocking} onClose={() => setUnlocking(null)} />
 
-        <CategoryFilter />
-        </>
-        )}
-      </div>
-      <div className="h-4 w-px shrink-0 bg-border" aria-hidden="true" />
-    </>
+      {filters && (
+      <>
+      <Select value={depotFilter} onValueChange={setDepotFilter}>
+        <SelectTrigger
+          size="sm"
+          aria-label={t('controls.depotFilter')}
+          title={depotFilter === 'all' ? undefined : (nameOf(depotFilter) ?? undefined)}
+          className="min-w-0 max-w-28 lg:max-w-[200px]"
+        >
+          <SelectValue placeholder={t('controls.allDepots')} />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">{t('controls.allDepots')}</SelectItem>
+          {groups.length > 0 && <SelectSeparator />}
+          <ScopeSelectItems groups={groups} />
+        </SelectContent>
+      </Select>
+
+      <CategoryFilter />
+      </>
+      )}
+    </div>
   );
 }
 

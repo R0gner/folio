@@ -1766,6 +1766,8 @@ Content-Type: `multipart/form-data`
   - `targets`: optional JSON array `[{"document","bank","portfolioUuid","accountUuids"}]` for documents that go elsewhere:
     `document` is `files[].document`, `bank` is `files[].extractorLabel` of a dry run. The entry naming the document counts,
     then the one naming its bank, then `portfolioUuid`/`accountUuid`. Not a JSON array: `400`
+  - `securities`: optional JSON array `[{"key","securityUuid"}]`: books on a security of the file instead of creating the
+    one with this `newSecurities[].key`. A key the documents do not have is ignored, an unknown `securityUuid` is `422`
   - `convertToDelivery`: boolean (default `false`), books purchases and sales as deliveries, without a cash account
   - `removeDividends`: boolean (default `false`), adds a withdrawal of the same amount to every dividend
   - `importNotes`: boolean (default `true`), keeps the notes of the documents
@@ -1814,6 +1816,7 @@ Response (`200 OK` on `dryRun=true`, `201 Created` on `dryRun=false`):
       "isin": "IE00B4L5Y983",
       "ticker": "EUNL.DE",
       "newSecurity": false,
+      "newSecurityKey": null,
       "shares": 10.0,
       "amount": 1005.00,
       "fees": 0.99,
@@ -1828,13 +1831,16 @@ Response (`200 OK` on `dryRun=true`, `201 Created` on `dryRun=false`):
       "accountUuid": "…",
       "missingTarget": null
     }
-  ]
+  ],
+  "newSecurities": []
 }
 ```
 
 `itemCount` counts the bookings of the file, not the securities it brings along. `errors` are PP's messages for a file or rows it could not read; such rows are left out. `problems` has the same entries in the same order for display: `code` (`unsupported`, `unreadable`, `missing-field`, `missing-security`, `invalid-value`, `row-too-short`, `other`), for a CSV row its `line`, the `field` (PP's code: `date`, `value`, `shares`, ...) and the refused `value`, and PP's English `message`. `csvType` (`account-transaction`, `portfolio-transaction`, ...) is set when PP's general CSV importer read the file, whose `extractorLabel` is only the name of that row type.
 
-`newSecurity` marks items whose security the file does not have (PP looks for the ISIN, ticker, WKN and name): booking them creates it from the document's data. Create it before (`instrument.create`, `instrument.createFromSearch`) with the item's ISIN and the import books on that one.
+`newSecurity` marks items whose security the file does not have (PP looks for the ISIN, ticker, WKN and name): booking them creates it from the document's data. Create it before (`instrument.create`, `instrument.createFromSearch`) with the item's ISIN and the import books on that one, or name any security of the file in `securities`.
+
+`newSecurities` lists each of them once, in the order of the items: `{key, name, isin, wkn, ticker, currency, securityUuid}`. `key` is the same in every document and import, and `items[].newSecurityKey` refers to it. With an entry in `securities` the item has `newSecurity: false` and `securityUuid` names the chosen one. Its currency must fit: PP refuses the booking otherwise (`importable: false`). The choice is not stored in the file, so the next import has to send it again.
 
 A booking goes to an account in its own currency: the one given for it, else the depot's reference account, else the first active account in that currency. `files[].accounts` lists that account for every currency of the document, `null` when there is none. An item's `portfolioUuid` and `accountUuid` say where it goes (`null`: it needs none; an account or depot named by a CSV row comes first). `missingTarget` (`account`, `depot`) marks items without a possible target; they are not `importable`.
 
@@ -1855,7 +1861,7 @@ Content-Type: `multipart/form-data`
   - `skipDuplicates`: boolean (default `true`)
   - `items`: optional, comma-separated `items[].id` of a dry run. Imports exactly these, also duplicates, and ignores
     `skipDuplicates`; an empty value imports none; missing means every item
-  - `targets`, `convertToDelivery`, `removeDividends`, `importNotes`: as for PDF
+  - `targets`, `securities`, `convertToDelivery`, `removeDividends`, `importNotes`: as for PDF
   - `source`: optional audit actor label (default `"csv-import"`)
   - `numberFormat`: optional, `1.234,56` (decimal comma) or `1,234.56` (decimal point); overrides the
     detection below for every amount column. Any other value is `422`.
@@ -1977,9 +1983,14 @@ Response `200`:
 | `taxonomy.create` | `name` (unique), optional `template` (PP template id: `assetclasses`, `industry-gics`, `industry-gics-1st-level`, `industry-simple`, `kommer`, `regions`, `regions-msci`, `security-type`); result lists all categories with ids |
 | `taxonomy.update` | `id`, `name` |
 | `taxonomy.delete` | `id` (tree and assignments) |
+| `taxonomy.copy` | `id`, `name` (unique); categories, target weights, assignments and the rebalancing switches, with new ids, at the end of the list |
+| `taxonomy.reorder` | `ids` (every taxonomy once, in display order) |
+| `taxonomy.setRebalancing` | `taxonomyId`, `vehicles[]` (`uuid` of an assigned security or cash account, `used`). PP's "Used for rebalancing": `false` = no trade is suggested, the value still counts; holds for all categories of the taxonomy |
 | `category.create` | `taxonomyId`, `parentId` (omitted = top level), `name` (unique among siblings), `color` (`#RRGGBB`), `note`, `weight` (target within parent, 0..10000; default what the siblings leave of 10000, as in PP), `position` |
 | `category.update` | `taxonomyId`, `id` + any of `name`, `color`, `note`, `weight`, `parentId` (move; taxonomy id = top level), `position` |
 | `category.delete` | `taxonomyId`, `id` (sub-categories go with it; their securities/accounts become unassigned) |
+| `category.reorder` | `taxonomyId`, `parentId` (omitted = top level), `ids` (every direct sub-category once, in display order); assignments beside them keep their places |
+| `category.sort` | `taxonomyId`, `parentId` (omitted = top level), `by` (`NAME` or `VALUE`: today's value of the whole file, largest first), `recursive` (default `true`). PP's "Sort by type, name / actual value": sub-categories first, then the assignments |
 | `taxonomy.assign` | `taxonomyId`, `assignments[]` (`uuid` of a security or cash account, `categories[]` of `categoryId` + `weight` 1..10000, default 10000). Replaces that security's/account's categories in this taxonomy; empty list unassigns |
 | `watchlist.create` | `name` (unique; watchlists are addressed by name and a `ref` binds to it), `securityUuids[]`, `columns[]` |
 | `watchlist.update` | `name`, `newName`, `securityUuids[]` (replace), `add[]`, `remove[]`, `columns[]` (table columns in order: `price`, `change:1D`, `change:1W`, `change:1M`, `change:3M`, `change:6M`, `change:YTD`, `change:1Y`, `change:3Y`, `change:5Y`; stored in the file's settings as configuration set `folio-watchlist-columns`, one entry per list, carried along by rename and removed by delete; PP desktop ignores it) |
@@ -1999,8 +2010,8 @@ Response `200`:
 | `attributeType.update` | `id`, `target` (optional: `SECURITY`, `ACCOUNT`, `DEPOT`, `PLAN`), `name`, `columnLabel`. PP's built-in `logo` uses one id for several targets: an id that exists for more than one target needs `target`, else `422` naming the targets |
 | `attributeType.delete` | `id`, `target` (as in update; its values are removed everywhere) |
 | `attributes.set` | `uuid` (security, cash account, depot) or `plan` (name), `values` (type id → value, `null` removes) |
-| `import.pdf` | `files[]` (`filename`, base64 `bytes`), `portfolioUuid`, `accountUuid`, `skipDuplicates`, `items`, `targets[]`, `convertToDelivery`, `removeDividends`, `importNotes` |
-| `import.csv` | `file`, `preset`, `numberFormat`, `language`, `portfolioUuid`, `accountUuid`, `skipDuplicates`, `items`, `targets[]`, `convertToDelivery`, `removeDividends`, `importNotes` |
+| `import.pdf` | `files[]` (`filename`, base64 `bytes`), `portfolioUuid`, `accountUuid`, `skipDuplicates`, `items`, `targets[]`, `securities[]`, `convertToDelivery`, `removeDividends`, `importNotes` |
+| `import.csv` | `file`, `preset`, `numberFormat`, `language`, `portfolioUuid`, `accountUuid`, `skipDuplicates`, `items`, `targets[]`, `securities[]`, `convertToDelivery`, `removeDividends`, `importNotes` |
 
 Refs are also substituted in object keys, so `attributes.set` can use `{"values": {"$ter": 0.002}}`.
 

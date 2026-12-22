@@ -88,6 +88,50 @@ async function chartFill(page) {
   });
 }
 
+/** The mask pattern (docs/design-system.md) as far as it can be measured; returns what breaks it. */
+async function maskFaults(page, phone) {
+  return page.evaluate((onPhone) => {
+    const main = document.querySelector('#folio-main');
+    const faults = [];
+    const box = (el) => el.getBoundingClientRect();
+    const visible = (el) => el.getClientRects().length > 0;
+    for (const form of [...main.querySelectorAll('form')].filter((f) => f.id && visible(f))) {
+      // A row ends with the control or hint of its tallest field: anything below is a gap the other rows do not have.
+      const rows = new Map();
+      for (const label of form.querySelectorAll('fieldset label[for]')) {
+        const field = label.parentElement;
+        const last = [...field.children].filter((c) => visible(c) && c.getAttribute('aria-hidden') !== 'true').at(-1);
+        const row = field.closest('[data-field-row]') ?? field;
+        const rest = box(row).bottom - box(last).bottom;
+        if (!rows.has(row) || rest < rows.get(row).rest) rows.set(row, { rest, name: label.textContent });
+      }
+      for (const { rest, name } of rows.values()) if (Math.abs(rest) > 1) faults.push(`${Math.round(rest)}px below the field "${name}"`);
+      const half = [...form.querySelectorAll('fieldset > .grid')].find((g) => g.children.length === 1 && box(g).width - box(g.firstElementChild).width > 1);
+      if (half) faults.push(`a field alone in a part of its row: "${half.textContent.slice(0, 20)}"`);
+      const start = (el) => parseFloat(getComputedStyle(el).paddingLeft);
+      const input = form.querySelector('fieldset input:not([type="checkbox"]):not([type="radio"]):not([type="search"])');
+      const select = form.querySelector('fieldset button[role="combobox"]');
+      if (input && select && start(input) !== start(select)) faults.push(`text starts ${start(input)}px into an input, ${start(select)}px into a select`);
+      const submit = document.querySelector(`button[type="submit"][form="${CSS.escape(form.id)}"]`);
+      const footer = submit?.closest('[data-mask-footer]');
+      if (!footer) {
+        faults.push(`form "${form.id}" without a MaskFooter`);
+        continue;
+      }
+      const heights = new Set([...footer.querySelectorAll('button')].map((b) => Math.round(box(b).height)));
+      if (heights.size > 1) faults.push(`footer buttons of different height: ${[...heights].join(', ')}`);
+      const shared = [...footer.querySelectorAll('button')].length;
+      if (onPhone && shared > 2) faults.push(`${shared} buttons in one row on a phone`);
+      const bin = footer.parentElement.querySelector('button .lucide-trash-2');
+      const fields = form.querySelector('fieldset');
+      const inBar = bin?.closest('[data-mask-footer]') ?? bin?.closest('div')?.nextElementSibling;
+      if (bin && inBar && !fields.contains(bin) && Math.abs(box(bin).left - box(fields).left) > 1)
+        faults.push(`Delete starts ${Math.round(box(bin).left - box(fields).left)}px off the fields`);
+    }
+    return faults;
+  }, phone);
+}
+
 /** Amount to invest: text that is no number says so and keeps the chosen direction, a number applies and survives a reload. */
 async function checkAmountToInvest(page) {
   const field = page.getByLabel(/^Amount to invest or withdraw/);
@@ -335,6 +379,14 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
       const primary = await page.locator(phone ? '[data-fab]:visible' : '[data-primary-action]:visible').count();
       if (editing && !primary) problems.push(`editing page without its ${phone ? 'FAB' : 'filled primary action'}`);
       if (!editing && primary) problems.push(`analysis page floats a ${phone ? 'FAB' : 'primary action'}: use the top bar actions`);
+    }
+    if (route.startsWith('/data/')) problems.push(...(await maskFaults(page, phone)));
+    // Every page belongs to one entry of the sidebar, also a mask that is opened from a menu.
+    if (viewport.width >= DESKTOP_PX && route !== '/dev/components') {
+      const current = await page.locator('aside :is(nav, div) > a[aria-current="page"]').allInnerTexts();
+      // Without write access the "Manage" entries are gone, so their pages have none.
+      const none = READ_ONLY && !current.length && route.startsWith('/data/');
+      if (current.length !== 1 && !none) problems.push(`${current.length} highlighted sidebar entries, expected 1: ${current.join(', ')}`);
     }
     // Mask detail views below lg (phones and portrait tablets) must show exactly one page title:
     // the parent collection header must unmount while an editor pane is open.
@@ -1638,6 +1690,7 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
     // The import knows the security from the second preview on.
     let previews = 0;
     let imported;
+    let assigned;
     const cash = (await api(baseUrl, `/files/${fileId}/accounts`)).accounts.find((a) => a.currency === 'EUR' && !a.retired);
     const inEuro = { portfolioUuid: null, accounts: [{ currency: 'EUR', accountUuid: cash?.uuid ?? null }] };
     const field = (route, name) => new RegExp(`name="${name}"\\s+(\\S.*)`).exec(route.request().postData())?.[1].trim();
@@ -1649,10 +1702,12 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
       const commit = /name="dryRun"\s+false/.test(route.request().postData());
       if (commit) imported = [field(route, 'items'), field(route, 'convertToDelivery'), field(route, 'importNotes')];
       else previews++;
-      const item = { id: 'a-1', index: 0, filename: 'a.csv', type: 'BUY', date: '2026-03-02', securityName: 'BAYER AG NA', isin: BAYER.isin, ticker: null, newSecurity: previews === 1, shares: 2, amount: 50, fees: 0, taxes: 0, currency: 'EUR', importable: true, duplicate: false, duplicateReason: null, sameDocumentAs: null, warnings: [], portfolioUuid: null, accountUuid: inEuro.accounts[0].accountUuid, missingTarget: null };
-      const deposit = { ...item, type: 'DEPOSIT', securityName: null, isin: null, newSecurity: false, shares: 0 };
+      assigned = JSON.parse(field(route, 'securities')).find((x) => x.key === 'isin:X')?.securityUuid ?? null;
+      const newSecurities = [{ key: 'isin:X', name: 'BAYER AG NA', isin: BAYER.isin, wkn: null, ticker: null, currency: 'EUR', securityUuid: assigned }];
+      const item = { id: 'a-1', index: 0, filename: 'a.csv', type: 'BUY', date: '2026-03-02', securityName: 'BAYER AG NA', isin: BAYER.isin, ticker: null, newSecurity: !assigned, newSecurityKey: 'isin:X', shares: 2, amount: 50, fees: 0, taxes: 0, currency: 'EUR', importable: true, duplicate: false, duplicateReason: null, sameDocumentAs: null, warnings: [], portfolioUuid: null, accountUuid: inEuro.accounts[0].accountUuid, missingTarget: null };
+      const deposit = { ...item, type: 'DEPOSIT', securityName: null, isin: null, newSecurity: false, newSecurityKey: null, shares: 0 };
       const items = [item, { ...deposit, id: 'a-2', index: 1, duplicate: true }, { ...deposit, id: 'a-3', index: 2, importable: false, warnings: ['Wrong currency'] }];
-      return route.fulfill({ json: { fileId, dryRun: !commit, revision: 1, backupId: null, importedCount: commit ? 2 : 0, skippedDuplicates: 0, files: [{ document: 'a', ...inEuro, filename: 'a.csv', extractorLabel: 'Account Transactions', csvType: 'account-transaction', itemCount: 3, errors: [leftOut.message], problems: [leftOut] }], items } });
+      return route.fulfill({ json: { fileId, dryRun: !commit, revision: 1, backupId: null, importedCount: commit ? 2 : 0, skippedDuplicates: 0, files: [{ document: 'a', ...inEuro, filename: 'a.csv', extractorLabel: 'Account Transactions', csvType: 'account-transaction', itemCount: 3, errors: [leftOut.message], problems: [leftOut] }], items, newSecurities } });
     });
     await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.getByRole('button', { name: /^Import/ }).click();
@@ -1665,7 +1720,10 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
     expect('import error visible without scrolling', refusedBox.y > 0 && refusedBox.y + refusedBox.height < footerTop, true);
     await dialog.getByRole('button', { name: 'Remove empty.csv' }).click();
     await dialog.locator('input[type="file"]').setInputFiles({ name: 'a.csv', mimeType: 'text/csv', buffer: Buffer.from('Date;Value') });
-    const missing = dialog.getByRole('link', { name: 'Search BAYER AG NA online' });
+    const missing = dialog.getByRole('button', { name: 'Choose a security for BAYER AG NA' });
+    const picker = page.getByRole('dialog', { name: 'BAYER AG NA' });
+    // Again if it did not open: a tap right after the last one counts as its repeat.
+    const pick = () => waitUntil(async () => (await picker.isVisible()) || (await missing.click(), picker.isVisible()), { label: 'the security picker of the import' });
     await missing.waitFor();
     await dialog.getByText('Line 3: Value is missing').waitFor();
     await axe();
@@ -1674,16 +1732,27 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
     await dialog.getByText('Wrong currency').waitFor();
     await dialog.getByRole('checkbox', { name: /Duplicate/ }).click();
     expect('import with the duplicate ticked by hand', await ticked(), 'true,true,true');
-    await missing.click();
+    await pick();
+    const inFile = picker.getByRole('list').getByRole('button').first();
+    const inFileName = (await inFile.locator('span span').first().textContent()).trim();
+    await axe();
+    await inFile.click();
+    await missing.filter({ hasText: inFileName }).waitFor();
+    expect('import books on the security of the file', typeof assigned, 'string');
+    await pick();
+    await picker.getByRole('button', { name: 'Create it from the document instead' }).click();
+    await missing.filter({ hasText: 'will be created' }).waitFor();
+    await pick();
+    await picker.getByRole('button', { name: 'Search online' }).click();
     await createBayer();
     await dialog.getByText('a.csv').waitFor();
-    await waitUntil(() => previews === 2, { label: 'the second import preview' });
-    await missing.waitFor({ state: 'detached' });
+    await waitUntil(() => previews === 4, { label: 'the import preview after the search' });
+    await missing.filter({ hasText: createdName }).waitFor();
     expect('import back on its page', (await position()).path, before.path);
     expect('what was ticked is kept over the search', await ticked(), 'true,true,true');
     await dialog.getByText('Options', { exact: true }).click();
     await dialog.getByRole('switch', { name: 'Book purchases and sales as deliveries' }).click();
-    await waitUntil(() => previews === 3, { label: 'the preview with deliveries' });
+    await waitUntil(() => previews === 5, { label: 'the preview with deliveries' });
     await dialog.getByRole('button', { name: /^Import 2 / }).click();
     await dialog.getByText('2 transactions imported · 1 left out').waitFor();
     expect('imported items and options', imported, ['a-1,a-2', 'true', 'true']);
@@ -1695,7 +1764,7 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
     await context.route(/\/api\/v1\/files\/[^/]+\/import\/pdf/, (route) => {
       targets = JSON.parse(field(route, 'targets')).map((t) => t.document ?? t.bank);
       const files = [['b', 'Bank B'], ['c', 'Bank B'], ['d', 'Bank D']].map(([document, extractorLabel]) => ({ document, ...inEuro, filename: `${document}.pdf`, extractorLabel, csvType: null, itemCount: 1, errors: [], problems: [] }));
-      const response = { fileId, dryRun: true, revision: 1, backupId: null, importedCount: 0, skippedDuplicates: 0, files, items: [] };
+      const response = { fileId, dryRun: true, revision: 1, backupId: null, importedCount: 0, skippedDuplicates: 0, files, items: [], newSecurities: [] };
       return route.fulfill({ contentType: 'application/x-ndjson', body: `${JSON.stringify({ type: 'result', response })}\n` });
     });
     await page.getByRole('button', { name: 'More', exact: true }).click();

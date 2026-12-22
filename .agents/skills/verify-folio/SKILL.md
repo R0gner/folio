@@ -68,7 +68,7 @@ If `doctor` exits non-zero, do not drive the instance; inspect `/tmp/folio-verif
 Every user-facing feature has a maintained recipe in `.agents/skills/verify-folio/features/<feature-id>.md`. Start from the [Feature Map index](features/README.md).
 
 Core harness commands:
-- **Navigate & set viewport:** `$CTRL browser open / --viewport 1440x900` (or `375x812` for Mobile). Viewport is persisted in `state.json` across subsequent commands.
+- **Navigate & set viewport:** `$CTRL browser open / --viewport 1440x900` (or `375x812` for Mobile). Viewport is persisted in `state.json` across subsequent commands, and the browser window takes its size, so a phone sheet stays open between two commands.
 - **Click by ARIA role & accessible name:** `$CTRL browser click --role button --name "Max"`; a menu trigger (`aria-haspopup="menu"`, e.g. the top bar `"Actions"` ⋯ button) gets a pointerdown first, so `click --name "Actions"` followed by `click --name "<menu item>"` works (roles: `button`, `link`, `tab`, `combobox`, `textbox`, `row`, `switch`, `radio`, `option`, `treeitem`, `checkbox`)
 - **Pick from a select (Radix or native):** `$CTRL browser select --name "Accounts & depots" --option "Brokerage Account"` opens the combobox and picks the option in one step (a separate `click` on the trigger closes again when the next command attaches).
 - **Fill an input by label/placeholder:** `$CTRL browser fill --placeholder "Search" --value "iShares"`
@@ -77,7 +77,7 @@ Core harness commands:
 - **Call REST API:** `$CTRL api GET /api/v1/files/sample/overview?currency=USD` (supports `--token <tok>`, `--cookie <c>`, `--body <json>`).
 
 Stable handles (see `frontend/src/lib/routes.ts` and `frontend/src/i18n/en.json` when in doubt):
-- Sidebar group `Portfolio`: `"Overview"`, `"Holdings"`, `"Transactions"`, `"Accounts & Depots"`, `"Watchlist"`. Group `Analysis`: `"Allocation"`, `"Dividends"`, `"Trades"`. Pinned footer: `"Alerts"`, `"Log"`, `"Settings"`.
+- Sidebar group `Portfolio`: `"Overview"`, `"Holdings"`, `"Transactions"`, `"Accounts & Depots"`, `"Watchlist"`. Group `Analysis`: `"Performance"`, `"Allocation"`, `"Income & costs"`, `"Trades"`, `"Savings plans"`. Group `Manage` (collapsed): `"Securities"`, `"Classifications"`, `"Dashboards"`, `"Files"`, `"Log"`. Pinned footer: `"Alerts"`, `"Settings"`.
 - Top bar (Desktop): `"Accounts & depots"` filter, `"Category"` filter (only with taxonomies), file switcher (only with >1 file), `"Import"`, `"Refresh quotes"`. Mobile: `"Filters"` opens the filter sheet.
 - Settings (`/settings`): tabs `"General"` (theme, language, reporting currency), `"Quote sources"`, `"Rules"`.
 - Overview chart controls: `"Return (%)"`, `"Value"`, `"1M"`, `"YTD"`, `"1Y"`, `"3Y"`, `"5Y"`, `"Max"`, `"Custom period"`.

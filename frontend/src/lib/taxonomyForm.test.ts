@@ -43,6 +43,7 @@ const assign = (uuid: string, weight = 10000, kind = 'SECURITY'): StructureAssig
   name: uuid.toUpperCase(),
   kind,
   weight,
+  usedForRebalancing: true,
 });
 
 describe('flattenCategories', () => {

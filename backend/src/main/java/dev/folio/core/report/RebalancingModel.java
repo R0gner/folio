@@ -1,5 +1,6 @@
 package dev.folio.core.report;
 
+import dev.folio.core.ClientViews;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -14,7 +15,6 @@ import name.abuchen.portfolio.model.Classification.Assignment;
 import name.abuchen.portfolio.model.InvestmentVehicle;
 import name.abuchen.portfolio.model.Taxonomy;
 import name.abuchen.portfolio.money.Money;
-import name.abuchen.portfolio.snapshot.AssetPosition;
 import name.abuchen.portfolio.snapshot.ClientSnapshot;
 
 /**
@@ -32,16 +32,12 @@ final class RebalancingModel {
         final Money actual;
         Money target;
 
-        private Category(Classification classification, ClientSnapshot snapshot) {
+        private Category(Classification classification, ActualValues values) {
             this.classification = classification;
-            Money sum = Money.of(snapshot.getCurrencyCode(), 0);
-            for (Assignment assignment : classification.getAssignments()) {
-                AssetPosition position = snapshot.getPositionsByVehicle().get(assignment.getInvestmentVehicle());
-                if (position != null) sum = sum.add(share(position.getValuation(), assignment.getWeight()));
-            }
-            direct = sum;
-            for (Classification child : classification.getChildren()) {
-                Category category = new Category(child, snapshot);
+            direct = values.direct(classification);
+            Money sum = direct;
+            for (Classification child : ClientViews.children(classification)) {
+                Category category = new Category(child, values);
                 children.add(category);
                 sum = sum.add(category.actual);
             }
@@ -52,7 +48,7 @@ final class RebalancingModel {
         private void setTarget(Money value) {
             target = value;
             for (Category child : children) {
-                child.setTarget(share(value.subtract(direct), child.classification.getWeight()));
+                child.setTarget(ActualValues.share(value.subtract(direct), child.classification.getWeight()));
             }
         }
     }
@@ -64,9 +60,9 @@ final class RebalancingModel {
     /** {@code toInvest} is spread over the positions on top (negative: withdrawn); as in PP the targets stay those without it. */
     RebalancingModel(Taxonomy taxonomy, ClientSnapshot snapshot, Money toInvest) {
         this.taxonomy = taxonomy;
-        root = new Category(taxonomy.getRoot(), snapshot);
+        root = new Category(taxonomy.getRoot(), new ActualValues(snapshot));
         // What is not assigned stays as it is, so the assigned part is what gets distributed.
-        root.setTarget(share(root.actual, taxonomy.getRoot().getWeight()));
+        root.setTarget(ActualValues.share(root.actual, taxonomy.getRoot().getWeight()));
 
         Money nothing = Money.of(snapshot.getCurrencyCode(), 0);
         FixedSumRebalancer rebalancer = new FixedSumRebalancer(toInvest);
@@ -82,11 +78,6 @@ final class RebalancingModel {
 
     RebalancingSolution solution() {
         return solution;
-    }
-
-    private static Money share(Money money, int weight) {
-        return Money.of(money.getCurrencyCode(),
-            Math.round(money.getAmount() * weight / (double) Classification.ONE_HUNDRED_PERCENT));
     }
 
     private static double fraction(int weight) {
