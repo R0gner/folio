@@ -275,18 +275,23 @@ export function NoteField({
   value,
   onChange,
   placeholder,
+  rows = 2,
+  maxLength,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
+  rows?: number;
+  maxLength?: number;
 }) {
   return (
     <FormField label={label}>
       {(field) => (
         <textarea
           {...field}
-          rows={2}
+          rows={rows}
+          maxLength={maxLength}
           value={value}
           placeholder={placeholder}
           onChange={(e) => onChange(e.target.value)}

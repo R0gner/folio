@@ -35,6 +35,7 @@ function KpiContent({ options, title, aside }: WidgetContentProps) {
 
 export const kpiWidget: WidgetDefinition = {
   icon: Hash,
+  group: 'figures',
   widths: [3, 4, 6],
   defaultWidth: 3,
   options: OPTIONS,

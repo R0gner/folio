@@ -1,7 +1,18 @@
+import type en from '@/i18n/en.json';
 import { allocationWidget } from './AllocationWidget';
+import { calculationWidget } from './CalculationWidget';
+import { contributorsWidget } from './ContributorsWidget';
+import { costsChartWidget } from './CostsChartWidget';
+import { earningsCalendarWidget } from './EarningsCalendarWidget';
+import { earningsChartWidget } from './EarningsChartWidget';
+import { earningsListWidget } from './EarningsListWidget';
+import { headingWidget } from './HeadingWidget';
 import { holdingsWidget } from './HoldingsWidget';
 import { kpiWidget } from './KpiWidget';
+import { monthlyWidget } from './MonthlyWidget';
+import { noteWidget } from './NoteWidget';
 import { performanceWidget } from './PerformanceWidget';
+import { watchlistWidget } from './WatchlistWidget';
 import type { WidgetDefinition } from './widget';
 
 /**
@@ -12,8 +23,18 @@ const WIDGETS = {
   kpi: kpiWidget,
   performance: performanceWidget,
   allocation: allocationWidget,
+  monthly: monthlyWidget,
+  earningsChart: earningsChartWidget,
+  costsChart: costsChartWidget,
   holdings: holdingsWidget,
-} satisfies Record<string, WidgetDefinition>;
+  contributors: contributorsWidget,
+  calculation: calculationWidget,
+  watchlist: watchlistWidget,
+  earningsList: earningsListWidget,
+  earningsCalendar: earningsCalendarWidget,
+  heading: headingWidget,
+  note: noteWidget,
+} satisfies Record<keyof typeof en.dashboards.widgets, WidgetDefinition>;
 
 /** The types in the order they are offered. */
 export const WIDGET_TYPES: readonly string[] = Object.keys(WIDGETS);

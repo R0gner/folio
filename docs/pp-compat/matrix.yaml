@@ -3312,7 +3312,7 @@ features:
   view:
     status: partial
     since: 0.3.4
-    note: Monats- und Jahresrenditen auf der Performance-Seite; Erträge, Investitionen, Steuern, Gebühren und Überrendite fehlen
+    note: Monats- und Jahresrenditen auf der Performance-Seite und als Kachel; Erträge, Investitionen, Steuern, Gebühren und Überrendite fehlen
   edit:
     status: n/a
     since: null
@@ -3330,9 +3330,9 @@ features:
   weight: 2
   pp_since: '0.63'
   view:
-    status: open
-    since: null
-    note: Inhalte teils auf Erträge-Seite (ERT)
+    status: partial
+    since: 0.5.0
+    note: 'Kacheln Erträge im Diagramm (Monat, Quartal, Jahr), Erträge nach Wertpapier, Zahlungskalender, Gebühren oder Steuern im Diagramm; nach Klassifizierung fehlt'
   edit:
     status: n/a
     since: null
@@ -3390,7 +3390,7 @@ features:
   view:
     status: partial
     since: 0.3.4
-    note: Gewinner und Verlierer auf der Performance-Seite; übrige Widgets fehlen
+    note: Gewinner und Verlierer auf der Performance-Seite und als Kachel; übrige Widgets fehlen
   edit:
     status: n/a
     since: null

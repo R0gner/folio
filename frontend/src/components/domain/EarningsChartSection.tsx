@@ -11,36 +11,70 @@ import { useDividendsQuery } from '@/hooks/useQueries';
 
 const GROUP_MODES: readonly EarningsGroupMode[] = ['monthly', 'quarterly', 'annual'] as const;
 
-/** Earnings bar chart switching between monthly, quarterly and annual buckets. */
+/** What the bars stand for; interest only where the period has any. */
+export function EarningsLegend() {
+  const { t } = useTranslation();
+  const { data } = useDividendsQuery(usePortfolio().dateRange);
+  const hasInterest = (data?.totalInterest ?? 0) !== 0;
+  return (
+    <div className="flex items-center gap-3 text-xs text-fg-muted">
+      <span className="inline-flex items-center gap-1.5">
+        <span className="h-2.5 w-2.5 rounded-full bg-positive" aria-hidden="true" />
+        {t('dividends.dividendsLabel')}
+      </span>
+      {hasInterest && (
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-full bg-accent" aria-hidden="true" />
+          {t('dividends.interestLabel')}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Earnings of the period as bars per month, quarter or year. */
+export function EarningsChart({ mode }: { mode: EarningsGroupMode }) {
+  const { t } = useTranslation();
+  const { dateRange } = usePortfolio();
+  const query = useDividendsQuery(dateRange);
+  return (
+    <CardContent
+      className={`px-1 pb-2.5 md:px-4 md:pb-4 transition-opacity duration-150 ${query.isPlaceholderData ? 'opacity-80' : 'opacity-100'}`}
+    >
+      <QueryState
+        query={query}
+        loading={<Skeleton className="h-[260px] w-full mx-2 md:mx-0" />}
+        isEmpty={(d) => d.byMonth.length === 0 && d.byYear.length === 0}
+        emptyTitle={t('dividends.empty')}
+      >
+        {(d) => (
+          <DividendBarChart
+            mode={mode}
+            byMonth={d.byMonth}
+            byQuarter={d.byQuarter}
+            byYear={d.byYear}
+            currency={d.currency}
+            className="h-[250px] sm:h-[300px]"
+          />
+        )}
+      </QueryState>
+    </CardContent>
+  );
+}
+
+/** The chart on the earnings page, with a switch between monthly, quarterly and annual bars. */
 export function EarningsChartSection() {
   const { t } = useTranslation();
-  const { currency, dateRange } = usePortfolio();
   const [groupMode, setGroupMode] = usePersistentState<EarningsGroupMode>('folio.dividends.group', 'monthly', {
     isValid: isOneOf(GROUP_MODES),
   });
-  const dividendsQuery = useDividendsQuery(dateRange);
-  const data = dividendsQuery.data;
-  const activeCurrency = data?.currency ?? currency;
-  const hasInterest = (data?.totalInterest ?? 0) !== 0;
-
   return (
     <PageSection
       className="overflow-visible"
       title={
         <div className="flex flex-wrap items-center gap-3">
           <CardTitle>{t('dividends.chartTitle')}</CardTitle>
-          <div className="flex items-center gap-3 text-xs text-fg-muted">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-positive" aria-hidden="true" />
-              {t('dividends.dividendsLabel')}
-            </span>
-            {hasInterest && (
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-accent" aria-hidden="true" />
-                {t('dividends.interestLabel')}
-              </span>
-            )}
-          </div>
+          <EarningsLegend />
         </div>
       }
       aside={
@@ -48,37 +82,11 @@ export function EarningsChartSection() {
           value={groupMode}
           onValueChange={setGroupMode}
           ariaLabel={t('dividends.chartTitle')}
-          options={[
-            { value: 'monthly', label: t('dividends.monthly') },
-            { value: 'quarterly', label: t('dividends.quarterly') },
-            { value: 'annual', label: t('dividends.annual') },
-          ]}
+          options={GROUP_MODES.map((value) => ({ value, label: t(`dividends.${value}`) }))}
         />
       }
     >
-      <CardContent
-        className={`px-1 pb-2.5 md:px-4 md:pb-4 transition-opacity duration-150 ${
-          dividendsQuery.isPlaceholderData ? 'opacity-80' : 'opacity-100'
-        }`}
-      >
-        <QueryState
-          query={dividendsQuery}
-          loading={<Skeleton className="h-[260px] w-full mx-2 md:mx-0" />}
-          isEmpty={(d) => d.byMonth.length === 0 && d.byYear.length === 0}
-          emptyTitle={t('dividends.empty')}
-        >
-          {(d) => (
-            <DividendBarChart
-              mode={groupMode}
-              byMonth={d.byMonth}
-              byQuarter={d.byQuarter}
-              byYear={d.byYear}
-              currency={activeCurrency}
-              className="h-[250px] sm:h-[300px]"
-            />
-          )}
-        </QueryState>
-      </CardContent>
+      <EarningsChart mode={groupMode} />
     </PageSection>
   );
 }

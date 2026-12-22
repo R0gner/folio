@@ -32,7 +32,7 @@ function amountTone(value: number): string {
 }
 
 /** Year x Month payment calendar with per-year, per-month and grand totals computed by the backend. */
-export function EarningsCalendarSection() {
+export function EarningsCalendar() {
   const { t } = useTranslation();
   const { currency, locale, dateRange } = usePortfolio();
   const wide = useMediaQuery(FROM_WIDE);
@@ -214,28 +214,30 @@ export function EarningsCalendarSection() {
     };
   };
 
-  const aside = data && data.calendar.grandCount > 0
-    ? t('dividends.paymentsSummary', { count: data.calendar.grandCount })
-    : undefined;
-
+  if (!data) return <ListSkeleton className="px-3.5 pb-3.5 md:px-5 md:pb-5" />;
   return (
-    <PageSection title={t('dividends.calendarTitle')} aside={aside}>
-      {data ? (
-        <PagedList
-          rows={rows}
-          columns={columns}
-          getRowKey={(row) => row.id}
-          getRowClassName={(row) => (row.isTotal ? 'bg-surface-subtle' : undefined)}
-          renderMobileRow={renderMobileRow}
-          rowType="display"
-          emptyTitle={t('dividends.empty')}
-          borderedTop
-          compact
-          fixedLayout
-        />
-      ) : (
-        <ListSkeleton className="px-3.5 pb-3.5 md:px-5 md:pb-5" />
-      )}
+    <PagedList
+      rows={rows}
+      columns={columns}
+      getRowKey={(row) => row.id}
+      getRowClassName={(row) => (row.isTotal ? 'bg-surface-subtle' : undefined)}
+      renderMobileRow={renderMobileRow}
+      rowType="display"
+      emptyTitle={t('dividends.empty')}
+      borderedTop
+      compact
+      fixedLayout
+    />
+  );
+}
+
+/** The calendar on the earnings page, with the number of payments. */
+export function EarningsCalendarSection() {
+  const { t } = useTranslation();
+  const count = useDividendsQuery(usePortfolio().dateRange).data?.calendar.grandCount ?? 0;
+  return (
+    <PageSection title={t('dividends.calendarTitle')} aside={count > 0 ? t('dividends.paymentsSummary', { count }) : undefined}>
+      <EarningsCalendar />
     </PageSection>
   );
 }

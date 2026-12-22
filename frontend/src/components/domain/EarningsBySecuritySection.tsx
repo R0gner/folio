@@ -22,8 +22,11 @@ const BREAKDOWN_COMPARATORS: Record<BreakdownSortField, Comparator<DividendBySec
 };
 const BY_TOTAL_DESC: Comparator<DividendBySecurity> = (a, b) => b.totalAmount - a.totalAmount;
 
-/** Dividends per security (aggregate rows): a row opens the security page on its Dividends tab. */
-export function EarningsBySecuritySection() {
+/**
+ * Dividends per security (aggregate rows): a row opens the security page on its Dividends tab. With `limit` only
+ * the largest payers, without the sort controls.
+ */
+export function EarningsBySecurity({ limit }: { limit?: number }) {
   const { t } = useTranslation();
   const { currency, locale, dateRange } = usePortfolio();
   const openSecurity = useOpenSecurity();
@@ -38,7 +41,11 @@ export function EarningsBySecuritySection() {
     ascending: ['name'],
     persistKey: 'folio.dividends.sort',
   });
-  const rows = useSortedRows(data?.bySecurity, sort, BREAKDOWN_COMPARATORS, BY_TOTAL_DESC);
+  const sorted = useSortedRows(data?.bySecurity, sort, BREAKDOWN_COMPARATORS, BY_TOTAL_DESC);
+  const rows = useMemo(
+    () => (limit ? [...(data?.bySecurity ?? [])].sort(BY_TOTAL_DESC).slice(0, limit) : sorted),
+    [limit, data, sorted],
+  );
 
   const columns = useMemo<DataTableColumn<DividendBySecurity>[]>(
     () => [
@@ -95,31 +102,31 @@ export function EarningsBySecuritySection() {
     ),
   });
 
-  const aside = data ? t('dividends.securityCount', { count: data.bySecurity.length }) : undefined;
-
   return (
-    <PageSection title={t('dividends.breakdownTitle')} aside={aside}>
-      <ListHeader
-        className="md:hidden border-t border-b-0 border-border"
-        sticky={false}
-        summary={t('list.sort')}
-        sort={{
-          state: sort,
-          options: [
-            { value: 'totalAmount', label: t('dividends.grossAmount') },
-            { value: 'paymentsCount', label: t('dividends.payments') },
-            { value: 'lastPaymentDate', label: t('dividends.lastPayment') },
-            { value: 'name', label: t('dividends.security') },
-          ],
-        }}
-      />
+    <>
+      {!limit && (
+        <ListHeader
+          className="md:hidden border-t border-b-0 border-border"
+          sticky={false}
+          summary={t('list.sort')}
+          sort={{
+            state: sort,
+            options: [
+              { value: 'totalAmount', label: t('dividends.grossAmount') },
+              { value: 'paymentsCount', label: t('dividends.payments') },
+              { value: 'lastPaymentDate', label: t('dividends.lastPayment') },
+              { value: 'name', label: t('dividends.security') },
+            ],
+          }}
+        />
+      )}
       {data ? (
         <PagedList
           rows={rows}
           columns={columns}
           getRowKey={(sec) => sec.securityUuid}
           renderMobileRow={renderMobileRow}
-          sort={sort}
+          sort={limit ? undefined : sort}
           rowType="aggregate"
           onRowClick={(sec) => openSecurity(sec.securityUuid, 'dividends')}
           prefetchRow={(sec) => prefetchSecurity(sec.securityUuid)}
@@ -131,6 +138,17 @@ export function EarningsBySecuritySection() {
       ) : (
         <ListSkeleton className="px-3.5 pb-3.5 md:px-5 md:pb-5" />
       )}
+    </>
+  );
+}
+
+/** The list on the earnings page, with the number of securities. */
+export function EarningsBySecuritySection() {
+  const { t } = useTranslation();
+  const { data } = useDividendsQuery(usePortfolio().dateRange);
+  return (
+    <PageSection title={t('dividends.breakdownTitle')} aside={data ? t('dividends.securityCount', { count: data.bySecurity.length }) : undefined}>
+      <EarningsBySecurity />
     </PageSection>
   );
 }

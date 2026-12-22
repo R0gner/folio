@@ -1,11 +1,17 @@
+import { useMemo } from 'react';
 import { ChartLine } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { getChartThemeTokens } from '@/components/charts/chartTheme';
 import { PerformanceChart } from '@/components/charts/PerformanceChart';
+import { BenchmarkChips } from '@/components/domain/BenchmarkChips';
+import { benchmarkView } from '@/components/domain/benchmarkView';
 import { EmptyState } from '@/components/ui/QueryState';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { usePerformanceQuery } from '@/hooks/useQueries';
+import { usePortfolio } from '@/hooks/usePortfolioContext';
+import { useBenchmarksQuery, usePerformanceQuery } from '@/hooks/useQueries';
+import { assignSlots } from '@/lib/benchmarks';
 import { PERFORMANCE_PATH } from '@/lib/routes';
-import { selectValue, type WidgetContentProps, type WidgetDefinition } from './widget';
+import { selectValue, type WidgetContentProps, type WidgetDefinition, type WidgetOptions } from './widget';
 import { WidgetHeader } from './WidgetHeader';
 
 const OPTIONS: WidgetDefinition['options'] = [
@@ -16,17 +22,40 @@ const OPTIONS: WidgetDefinition['options'] = [
     choices: [
       { value: 'value', labelKey: 'overview.performanceModeValue' },
       { value: 'percent', labelKey: 'overview.performanceModePercent' },
+      { value: 'compare', labelKey: 'dashboards.options.compare' },
     ],
     fallback: 'value',
   },
 ];
 
+const modeOf = (options: WidgetOptions) => selectValue({ options: OPTIONS }, options, 'mode') as 'value' | 'percent' | 'compare';
+
+/** The performance, with the securities chosen on the overview where the tile compares. */
+function useComparedPerformance(options: WidgetOptions) {
+  const chosen = useBenchmarksQuery().data?.benchmarks;
+  return usePerformanceQuery(modeOf(options) === 'compare' ? chosen?.map((b) => b.securityUuid) : undefined);
+}
+
 function PerformanceContent({ options, title, aside }: WidgetContentProps) {
   const { t } = useTranslation();
-  const { data } = usePerformanceQuery();
+  const { theme } = usePortfolio();
+  const { data } = useComparedPerformance(options);
+  const mode = modeOf(options);
+  const chosen = useBenchmarksQuery().data?.benchmarks;
+  const comparing = mode === 'compare' && Boolean(chosen?.length);
+  const { lines, chips } = useMemo(
+    () => benchmarkView(data, chosen ?? [], assignSlots((chosen ?? []).map((b) => b.securityUuid))),
+    [data, chosen],
+  );
   return (
     <>
       <WidgetHeader title={title} aside={aside} />
+      {comparing && (
+        <BenchmarkChips portfolio={{ color: getChartThemeTokens(theme).accent, value: data?.kpis.ttwror }} benchmarks={chips} />
+      )}
+      {mode === 'compare' && chosen?.length === 0 && (
+        <p className="px-3.5 pb-1.5 text-xs text-fg-muted md:px-5">{t('dashboards.compareNone')}</p>
+      )}
       {/* The chart takes the height of the row, which a taller neighbour may set. */}
       <div className="relative mx-1 mb-2 min-h-[235px] flex-1 md:mx-4 md:mb-3 md:min-h-[280px]">
         <div className="absolute inset-0">
@@ -38,7 +67,8 @@ function PerformanceContent({ options, title, aside }: WidgetContentProps) {
             <PerformanceChart
               series={data.series}
               cashflows={data.cashflows}
-              mode={selectValue({ options: OPTIONS }, options, 'mode') as 'value' | 'percent'}
+              mode={mode === 'value' ? 'value' : 'percent'}
+              benchmarks={comparing ? lines : undefined}
               currency={data.currency}
               className="h-full w-full"
             />
@@ -51,11 +81,12 @@ function PerformanceContent({ options, title, aside }: WidgetContentProps) {
 
 export const performanceWidget: WidgetDefinition = {
   icon: ChartLine,
+  group: 'charts',
   widths: [6, 8, 12],
   defaultWidth: 12,
   options: OPTIONS,
   placeholderClassName: 'min-h-[292px] md:min-h-[342px]',
   moreTo: PERFORMANCE_PATH,
-  useReport: usePerformanceQuery,
+  useReport: useComparedPerformance,
   Content: PerformanceContent,
 };
