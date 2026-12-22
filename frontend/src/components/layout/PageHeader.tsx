@@ -32,7 +32,7 @@ interface PageHeaderProps {
   /** Section only: full-width rows below title and actions (search, filters). */
   children?: ReactNode;
   /** Section only: the page's one key figure, large (e.g. Depotwert on Holdings); details go in the list header. */
-  figure?: { label: string; value: ReactNode };
+  figure?: { label: string; value: ReactNode; /** Info button beside the label. */ info?: ReactNode };
   /** Section only: `<PageTabs>` between the views of the page; sits flush at the header's bottom edge. */
   tabs?: ReactNode;
   /** Detail only: data not there yet; keeps frame and back button, shows a title placeholder. */
@@ -107,7 +107,10 @@ function SectionHeader({
         {subtitle && <p className="text-xs text-fg-muted md:mt-0.5 tabular-nums md:truncate">{subtitle}</p>}
         {figure && (
           <div className="md:mt-2">
-            <div className="text-xs font-medium text-fg-muted">{figure.label}</div>
+            <div className="flex items-center gap-1.5 text-xs font-medium text-fg-muted">
+              {figure.label}
+              {figure.info}
+            </div>
             <div className="text-3xl font-semibold tracking-tight tabular-nums text-fg">{figure.value}</div>
           </div>
         )}

@@ -641,6 +641,8 @@ export function HoldingsPage() {
         title={t('holdings.title')}
         figure={{
           label: t('holdings.totalValue'),
+          // Phones: the row of the count is full.
+          info: isList && <FigureInfo figures={explained} ofSecurity className="md:hidden" />,
           value: (
             <span className={staleClass}>{data ? formatCurrency(data.totalValue, activeCurrency, locale) : '—'}</span>
           ),
@@ -650,8 +652,6 @@ export function HoldingsPage() {
             {isList && taxonomies.length > 0 && <GroupByPicker value={groupBy} onChange={setGroupBy} options={taxonomies} />}
             {/* The demo only has the exported day. */}
             {!IS_DEMO_MODE && <AsOfPicker value={shownDay} onChange={setAsOf} />}
-            {/* Phones: the row of the count is full. */}
-            {isList && <FigureInfo figures={explained} ofSecurity className="ml-1.5 md:hidden" />}
           </div>
         }
       />
