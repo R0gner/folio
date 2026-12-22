@@ -36,6 +36,7 @@ public final class FileSidecars {
         PRE_WRITE_SNAPSHOTS,
         DAILY_BACKUPS,
         ACCOUNTING_RULES,
+        DASHBOARDS,
         AUDIT_LOG,
         QUOTE_REFRESH_FAILURES
     }
@@ -82,6 +83,11 @@ public final class FileSidecars {
     /** Per-file accounting rules file: {@code <dataDir>/<fileId>.accounting.md}. */
     public static Path accountingRulesFile(Path dataDir, String fileId) {
         return dataDir.resolve(fileId + ".accounting.md");
+    }
+
+    /** The file's own dashboards: {@code <dataDir>/dashboards/<fileId>.json}. */
+    public static Path dashboardsFile(Path dataDir, String fileId) {
+        return dataDir.resolve("dashboards").resolve(fileId + ".json");
     }
 
     /** Per-file append-only audit log: {@code <dataDir>/audit/<fileId>.jsonl}. */
@@ -146,6 +152,7 @@ public final class FileSidecars {
         moves.put(auditLogFile(dataDir, oldId), auditLogFile(dataDir, newId));
         moves.put(snapshotDir(dataDir, oldId), snapshotDir(dataDir, newId));
         moves.put(accountingRulesFile(dataDir, oldId), accountingRulesFile(dataDir, newId));
+        moves.put(dashboardsFile(dataDir, oldId), dashboardsFile(dataDir, newId));
         for (Path f : dailyBackups(dataDir, oldId)) {
             String suffix = f.getFileName().toString().substring(oldId.length());
             moves.put(f, f.resolveSibling(newId + suffix));

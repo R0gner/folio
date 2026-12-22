@@ -56,15 +56,7 @@ The rules for masks, ⋯ menus and primary actions are [AGENTS.md](../AGENTS.md)
 
 User-configurable KPI and chart grid layouts (Overview widgets, custom date ranges, per-widget filters, multi-column responsive layouts).
 
-### Architectural Decision to Finalize Before Implementation
-
-Before implementing `v0.5`, Folio will explicitly decide between three dashboard persistence models:
-
-| Option | Description | Trade-offs |
-|---|---|---|
-| **1. PP Native (`client.getDashboards()`)** | Read and write Portfolio Performance's built-in dashboard definitions directly inside the `.portfolio` file. | Full round-trip compatibility with PP Desktop, but tightly constrained to PP's desktop widget types and fixed column model, and mixes UI layout edits into financial file commits/backups. |
-| **2. Folio-Native Storage (Outside `.portfolio`)** | Store dashboard layouts in a separate Folio config store under `/data` (e.g. `/data/dashboards.json`). | Full freedom for responsive desktop/mobile web grids and Folio-specific widgets; zero risk of polluting or mutating `.portfolio` XML; does not sync back to PP Desktop. |
-| **3. Hybrid (Recommended Candidate)** | Store Folio dashboards outside `.portfolio` for clean responsive layouts, with optional one-way import from PP's `client.getDashboards()` to bootstrap existing PP Desktop dashboards. | Gives PP Desktop users instant migration while keeping `.portfolio` strictly financial data and letting Folio evolve modern web widgets freely. |
+Dashboards are Folio's own and live beside the portfolio file ([ADR 0007](adr/0007-dashboards-beside-the-portfolio.md)). A one-time import of PP Desktop's dashboards may follow once Folio has enough widgets.
 
 ---
 

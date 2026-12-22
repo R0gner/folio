@@ -110,7 +110,7 @@ Standard problem types:
 - `unauthorized` (401)
 - `read-only` (403 — `FOLIO_READ_ONLY=true` blocks all mutating endpoints, including quote-source keys, the PP preferences import and the PP login/logout)
 - `not-found` (404)
-- `conflict` (409 — e.g. optimistic `mtime`/hash conflict during save, duplicate transaction/ISIN, or codes `rules-changed` / `keys-changed`: a settings write whose `expectedVersion` is no longer current, see "Settings versions")
+- `conflict` (409 — e.g. optimistic `mtime`/hash conflict during save, duplicate transaction/ISIN, or codes `rules-changed` / `keys-changed` / `dashboards-changed`: a settings write whose `expectedVersion` is no longer current, see "Settings versions")
 - `unprocessable-entity` (422 — batch transaction validation error; atomic abort with zero mutation)
 - `internal-error` (500)
 
@@ -180,7 +180,7 @@ so a concurrent save is never half-way. Encrypted files stay encrypted.
 Deletes a portfolio file from `FOLIO_DATA_DIR` and unregisters it. Blocked in read-only mode (`403 read-only`). Intentionally **not** exposed over MCP.
 
 Query params:
-- `deleteBackups` (boolean, default `false`): when `false`, Folio first creates a final `fsync`-backed pre-delete snapshot of the current on-disk file and moves `backups/<id>/`, daily `.backups/<id>-YYYY-MM-DD.<ext>`, and `<id>.accounting.md` into `<dataDir>/backups/_deleted/<id>-<yyyyMMddTHHmmssZ>/` so a later recreated file of the same name starts clean while the deleted state stays recoverable; when `true`, deletes all snapshots, daily backups, and `<id>.accounting.md`.
+- `deleteBackups` (boolean, default `false`): when `false`, Folio first creates a final `fsync`-backed pre-delete snapshot of the current on-disk file and moves `backups/<id>/`, daily `.backups/<id>-YYYY-MM-DD.<ext>`, `<id>.accounting.md` and `dashboards/<id>.json` (as `<id>.dashboards.json`) into `<dataDir>/backups/_deleted/<id>-<yyyyMMddTHHmmssZ>/` so a later recreated file of the same name starts clean while the deleted state stays recoverable; when `true`, deletes all snapshots, daily backups, `<id>.accounting.md` and `dashboards/<id>.json`.
 - `expectedRevision` (integer ≥ 1, optional; the web UI always sends it): fails with `409 file-changed` if the file moved on. Also verifies the optimistic mtime/SHA-256 guard (`409 file-changed` / `409 file-missing`, allowing deletion of a known unreadable file whose on-disk SHA has not changed again).
 - `source` (audit label, default `api`; the web UI sends `web-ui`).
 
@@ -884,10 +884,11 @@ Response (`200 OK`):
 
 ### Settings versions
 Settings stored beside the portfolios carry a `version` (opaque string) on every read: accounting rules
-(`GET /files/{id}/accounting-rules`, a hash of the rules in effect, `default` for the starter template) and each
-quote source's keys (`GET /quote-sources`, `sources[].version`, a counter per source). A write may send it back as
-`expectedVersion`; when the setting changed since (another tab, an agent, for rules also an edit on disk), the write
-changes nothing and answers `409` with `code: "rules-changed"` or `"keys-changed"` and `params.version` = the current
+(`GET /files/{id}/accounting-rules`, a hash of the rules in effect, `default` for the starter template), the
+dashboards of a file (`GET /files/{id}/dashboards`, `0` while there are none) and each quote source's keys
+(`GET /quote-sources`, `sources[].version`, a counter per source). A write may send it back as
+`expectedVersion`; when the setting changed since (another tab, an agent, for rules and dashboards also an edit on disk), the write
+changes nothing and answers `409` with `code: "rules-changed"`, `"dashboards-changed"` or `"keys-changed"` and `params.version` = the current
 version. Without `expectedVersion` a write replaces whatever is stored (as before). Every settings write is all or
 nothing and replaces its file atomically (`.tmp` -> `fsync` -> `ATOMIC_MOVE`).
 
@@ -1308,6 +1309,45 @@ Response (`200 OK`):
   "version": "3f2a9c1d7e5b4a60"
 }
 ```
+
+### `GET /api/v1/files/{id}/dashboards`
+The dashboards users build in the web UI, in display order (ADR 0007). They live in `<dataDir>/dashboards/<fileId>.json`,
+not in the portfolio file; PP's own dashboards are neither read nor changed.
+Response (`200 OK`):
+```json
+{
+  "fileId": "sample",
+  "version": "9c1d7e5b4a603f2a",
+  "dashboards": [
+    {
+      "id": "3f0c9a52-6f0e-4a55-9a6e-0b1f5f1f7d10",
+      "name": "My figures",
+      "period": null,
+      "filter": null,
+      "widgets": [
+        { "id": "1", "type": "kpi", "width": 3, "title": null, "period": "Y2024", "filter": null, "options": { "metric": "ttwror" } },
+        { "id": "2", "type": "performance", "width": 8, "title": null, "period": null, "filter": null, "options": { "mode": "value" } }
+      ]
+    }
+  ],
+  "periods": [
+    { "code": "Y2024", "type": "YEAR", "params": { "year": 2024 }, "from": "2023-12-31", "to": "2024-12-31" }
+  ]
+}
+```
+- `width`: 3, 4, 6, 8 or 12 of twelve columns.
+- `period`: `null` follows (widget -> dashboard -> app), else a preset (`1M`, `3M`, `YTD`, `1Y`, `3Y`, `5Y`, `MAX`) or a PP
+  period code (see `reportingPeriod.add`). `periods` holds the dates of every PP code in use, as of today.
+- `filter`: `null` follows, else the text of the `filter` query parameter. It replaces the app's filter.
+- `type` and `options` belong to the web UI. They are stored as sent, also when unknown.
+- `version` is `"0"` while nothing is stored. A document that cannot be read answers `503 dashboards-unreadable`.
+
+### `PUT /api/v1/files/{id}/dashboards`
+Replaces all dashboards of the file: `{ "expectedVersion": "9c1d7e5b4a603f2a", "dashboards": [...] }`, answers like the `GET`.
+A dashboard without `id` is new and gets one. Optional `expectedVersion`: when the stored version is another one by now,
+nothing is saved (`409 dashboards-changed`, see "Settings versions"). Limits (`422`): 30 dashboards, 60 widgets each, names and
+titles up to 60 characters, 12 options per widget, 2,000 characters per value. Respects `FOLIO_READ_ONLY` (`403 read-only`).
+No audit entry and no new file revision, because the portfolio's data does not change.
 
 ### `GET /api/v1/files/{id}/instruments`
 Query params: `includeRetired` (boolean, default `true`).

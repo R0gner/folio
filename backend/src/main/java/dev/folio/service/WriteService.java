@@ -11,6 +11,8 @@ import dev.folio.core.model.SearchModels.QuotePreview;
 import dev.folio.core.model.SearchModels.SecurityHitReport;
 import dev.folio.core.model.SearchModels.SecuritySearchReport;
 import dev.folio.core.model.ChangeModels.ChangesetResponse;
+import dev.folio.core.model.DashboardModels.DashboardsResponse;
+import dev.folio.core.model.DashboardModels.SaveDashboardsRequest;
 import dev.folio.core.model.Nullable;
 import dev.folio.core.model.WriteModels.*;
 import dev.folio.core.ops.AccountOps;
@@ -43,6 +45,7 @@ public class WriteService {
     private final CalculationService calculations;
     private final AuditLogService auditLog;
     private final AccountingRulesService accountingRules;
+    private final DashboardService dashboards;
     private final MutationExecutor executor;
     private final OperationCatalog catalog;
     private final PortfolioClientAdapter readAdapter;
@@ -93,6 +96,7 @@ public class WriteService {
         this.calculations = calculations;
         this.auditLog = auditLog;
         this.accountingRules = accountingRules;
+        this.dashboards = new DashboardService(registry);
         this.readAdapter = readAdapter;
         this.catalog = new OperationCatalog(writeAdapter, new PortfolioImportAdapter(),
             (offer, manualQuotes) -> requireSearch().resolve(offer, manualQuotes));
@@ -569,6 +573,16 @@ public class WriteService {
     public AccountingRulesService.AccountingRulesResponse getAccountingRules(String fileId, String lang) throws IOException {
         registry.require(fileId);
         return accountingRules.getRules(fileId, lang);
+    }
+
+    public DashboardsResponse getDashboards(String fileId) throws IOException {
+        return dashboards.get(fileId);
+    }
+
+    /** No audit entry: the portfolio's data stays as it is. */
+    public DashboardsResponse saveDashboards(String fileId, SaveDashboardsRequest request) throws IOException {
+        requireWritable();
+        return dashboards.save(fileId, request.dashboards(), request.expectedVersion());
     }
 
     /** {@code expectedVersion}: see {@link AccountingRulesService#saveRules}; null = no check (last write wins). */

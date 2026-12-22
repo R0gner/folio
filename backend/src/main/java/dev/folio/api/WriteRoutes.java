@@ -2,6 +2,8 @@ package dev.folio.api;
 
 import dev.folio.core.model.ChangeModels.ChangesetRequest;
 import dev.folio.core.model.ChangeModels.OperationsResponse;
+import dev.folio.core.model.DashboardModels.DashboardsResponse;
+import dev.folio.core.model.DashboardModels.SaveDashboardsRequest;
 import dev.folio.core.model.ImportModels.ImportResponse;
 import dev.folio.core.model.SearchModels.QuotePreview;
 import dev.folio.core.model.SearchModels.SecurityHitReport;
@@ -39,7 +41,7 @@ import static dev.folio.api.QueryParams.OFFSET;
 import static dev.folio.api.QueryParams.SOURCE;
 
 /**
- * Registers all v0.2.0 write, security search, reconciliation, backup, audit, and accounting-rules routes.
+ * Registers all v0.2.0 write, security search, reconciliation, backup, audit, accounting-rules and dashboard routes.
  */
 public class WriteRoutes {
 
@@ -132,7 +134,7 @@ public class WriteRoutes {
             return writeService.deleteFile(id, deleteBackups, expectedRevision, ctx.queryParam("source"));
         }).query(
             ApiParam.bool("deleteBackups",
-                "Also delete all pre-write snapshots, daily backups and per-file accounting rules (default false)"),
+                "Also delete all pre-write snapshots, daily backups, per-file accounting rules and dashboards (default false)"),
             ApiParam.longInteger("expectedRevision",
                 "Expected file revision; fails with 409 file-changed if the file was modified in the meantime", 1),
             SOURCE);
@@ -253,6 +255,13 @@ public class WriteRoutes {
             return writeService.saveAccountingRules(ctx.pathParam("id"), req.content(), req.scope(),
                 req.expectedVersion(), ctx.queryParam("source"));
         }).query(SOURCE).body(SaveAccountingRulesRequest.class);
+
+        api.get("/api/v1/files/{id}/dashboards", DashboardsResponse.class, ctx ->
+            writeService.getDashboards(ctx.pathParam("id")));
+
+        api.put("/api/v1/files/{id}/dashboards", DashboardsResponse.class, ctx ->
+            writeService.saveDashboards(ctx.pathParam("id"), parseBody(ctx, SaveDashboardsRequest.class))
+        ).body(SaveDashboardsRequest.class);
 
         if (importService != null) {
             api.post("/api/v1/files/{id}/import/pdf", ImportResponse.class, ctx -> {

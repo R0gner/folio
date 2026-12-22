@@ -283,7 +283,7 @@
           {
             "name" : "deleteBackups",
             "in" : "query",
-            "description" : "Also delete all pre-write snapshots, daily backups and per-file accounting rules (default false)",
+            "description" : "Also delete all pre-write snapshots, daily backups, per-file accounting rules and dashboards (default false)",
             "schema" : {
               "type" : "boolean"
             }
@@ -978,6 +978,115 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ChangesetResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          },
+          "413" : {
+            "$ref" : "#/components/responses/TooLarge"
+          },
+          "422" : {
+            "$ref" : "#/components/responses/Unprocessable"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/ServerError"
+          },
+          "503" : {
+            "$ref" : "#/components/responses/Unavailable"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/files/{id}/dashboards" : {
+      "get" : {
+        "operationId" : "getFilesByIdDashboards",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "description" : "Portfolio file id (see GET /api/v1/files)",
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DashboardsResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/ServerError"
+          },
+          "503" : {
+            "$ref" : "#/components/responses/Unavailable"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        }
+      },
+      "put" : {
+        "operationId" : "putFilesByIdDashboards",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "description" : "Portfolio file id (see GET /api/v1/files)",
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "required" : true,
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SaveDashboardsRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DashboardsResponse"
                 }
               }
             }
@@ -5499,6 +5608,205 @@
           "externalId"
         ]
       },
+      "Dashboard" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "period" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "description" : "Fixed period: 1M, 3M, YTD, 1Y, 3Y, 5Y, MAX or a PP period code (e.g. Y2024, S2018-12-31). null = follows the app."
+          },
+          "filter" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "description" : "Fixed filter, written like the `filter` query parameter of the reports; it replaces the one in the app. null = follows the app."
+          },
+          "widgets" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DashboardWidget"
+            },
+            "description" : "In display order."
+          }
+        },
+        "required" : [
+          "id",
+          "name",
+          "period",
+          "filter",
+          "widgets"
+        ]
+      },
+      "DashboardInput" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "description" : "Omitted for a new dashboard: the server assigns one."
+          },
+          "name" : {
+            "type" : "string",
+            "description" : "1 to 60 characters."
+          },
+          "period" : {
+            "type" : "string",
+            "description" : "Fixed period: 1M, 3M, YTD, 1Y, 3Y, 5Y, MAX or a PP period code (e.g. Y2024, S2018-12-31). null = follows the app."
+          },
+          "filter" : {
+            "type" : "string",
+            "description" : "Fixed filter, written like the `filter` query parameter of the reports; it replaces the one in the app. null = follows the app."
+          },
+          "widgets" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DashboardWidgetInput"
+            },
+            "description" : "In display order."
+          }
+        },
+        "required" : [
+          "name"
+        ]
+      },
+      "DashboardWidget" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "description" : "Unique within the dashboard."
+          },
+          "type" : {
+            "type" : "string",
+            "description" : "Widget type of the web UI (e.g. kpi)."
+          },
+          "width" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Width in columns of twelve: 3, 4, 6, 8 or 12."
+          },
+          "title" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "description" : "Own title; null = the one of its type."
+          },
+          "period" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "description" : "Fixed period: 1M, 3M, YTD, 1Y, 3Y, 5Y, MAX or a PP period code (e.g. Y2024, S2018-12-31). null = follows the dashboard."
+          },
+          "filter" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "description" : "Fixed filter, written like the `filter` query parameter of the reports; it replaces the one in the app. null = follows the dashboard."
+          },
+          "options" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "Settings of the widget type, as text."
+          }
+        },
+        "required" : [
+          "id",
+          "type",
+          "width",
+          "title",
+          "period",
+          "filter",
+          "options"
+        ]
+      },
+      "DashboardWidgetInput" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "description" : "Unique within the dashboard."
+          },
+          "type" : {
+            "type" : "string",
+            "description" : "Widget type of the web UI (e.g. kpi). Not checked: unknown ones are kept."
+          },
+          "width" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Width in columns of twelve: 3, 4, 6, 8 or 12."
+          },
+          "title" : {
+            "type" : "string",
+            "description" : "Own title; null = the one of its type."
+          },
+          "period" : {
+            "type" : "string",
+            "description" : "Fixed period: 1M, 3M, YTD, 1Y, 3Y, 5Y, MAX or a PP period code (e.g. Y2024, S2018-12-31). null = follows the dashboard."
+          },
+          "filter" : {
+            "type" : "string",
+            "description" : "Fixed filter, written like the `filter` query parameter of the reports; it replaces the one in the app. null = follows the dashboard."
+          },
+          "options" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "Settings of the widget type, as text."
+          }
+        },
+        "required" : [
+          "id",
+          "type",
+          "width"
+        ]
+      },
+      "DashboardsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "fileId" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "string",
+            "description" : "Send it back as `expectedVersion` when saving; `0` while nothing is stored."
+          },
+          "dashboards" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Dashboard"
+            },
+            "description" : "In display order."
+          },
+          "periods" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PeriodState"
+            },
+            "description" : "Every PP period code the dashboards use, with its dates as of today."
+          }
+        },
+        "required" : [
+          "fileId",
+          "version",
+          "dashboards",
+          "periods"
+        ]
+      },
       "DeleteFileResponse" : {
         "type" : "object",
         "properties" : {
@@ -8543,6 +8851,25 @@
             "description" : "Optional: the `version` the edit started from. When the rules in effect for the file moved on, nothing is saved (409 rules-changed). Omitted = last write wins."
           }
         }
+      },
+      "SaveDashboardsRequest" : {
+        "type" : "object",
+        "properties" : {
+          "expectedVersion" : {
+            "type" : "string",
+            "description" : "Optional: the `version` the edit started from. When the dashboards changed since, nothing is saved (409 dashboards-changed). Omitted = last write wins."
+          },
+          "dashboards" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DashboardInput"
+            },
+            "description" : "All dashboards of the file in display order; replaces what is stored."
+          }
+        },
+        "required" : [
+          "dashboards"
+        ]
       },
       "SearchSource" : {
         "type" : "object",

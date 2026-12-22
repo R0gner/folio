@@ -359,6 +359,74 @@ export interface CreatedTransactionSummary {
   externalId: string | null;
 }
 
+export interface Dashboard {
+  id: string;
+  name: string;
+  /** Fixed period: 1M, 3M, YTD, 1Y, 3Y, 5Y, MAX or a PP period code (e.g. Y2024, S2018-12-31). null = follows the app. */
+  period: string | null;
+  /** Fixed filter, written like the `filter` query parameter of the reports; it replaces the one in the app. null = follows the app. */
+  filter: string | null;
+  /** In display order. */
+  widgets: DashboardWidget[];
+}
+
+export interface DashboardInput {
+  /** Omitted for a new dashboard: the server assigns one. */
+  id?: string;
+  /** 1 to 60 characters. */
+  name: string;
+  /** Fixed period: 1M, 3M, YTD, 1Y, 3Y, 5Y, MAX or a PP period code (e.g. Y2024, S2018-12-31). null = follows the app. */
+  period?: string;
+  /** Fixed filter, written like the `filter` query parameter of the reports; it replaces the one in the app. null = follows the app. */
+  filter?: string;
+  /** In display order. */
+  widgets?: DashboardWidgetInput[];
+}
+
+export interface DashboardWidget {
+  /** Unique within the dashboard. */
+  id: string;
+  /** Widget type of the web UI (e.g. kpi). */
+  type: string;
+  /** Width in columns of twelve: 3, 4, 6, 8 or 12. */
+  width: number;
+  /** Own title; null = the one of its type. */
+  title: string | null;
+  /** Fixed period: 1M, 3M, YTD, 1Y, 3Y, 5Y, MAX or a PP period code (e.g. Y2024, S2018-12-31). null = follows the dashboard. */
+  period: string | null;
+  /** Fixed filter, written like the `filter` query parameter of the reports; it replaces the one in the app. null = follows the dashboard. */
+  filter: string | null;
+  /** Settings of the widget type, as text. */
+  options: Record<string, string>;
+}
+
+export interface DashboardWidgetInput {
+  /** Unique within the dashboard. */
+  id: string;
+  /** Widget type of the web UI (e.g. kpi). Not checked: unknown ones are kept. */
+  type: string;
+  /** Width in columns of twelve: 3, 4, 6, 8 or 12. */
+  width: number;
+  /** Own title; null = the one of its type. */
+  title?: string;
+  /** Fixed period: 1M, 3M, YTD, 1Y, 3Y, 5Y, MAX or a PP period code (e.g. Y2024, S2018-12-31). null = follows the dashboard. */
+  period?: string;
+  /** Fixed filter, written like the `filter` query parameter of the reports; it replaces the one in the app. null = follows the dashboard. */
+  filter?: string;
+  /** Settings of the widget type, as text. */
+  options?: Record<string, string>;
+}
+
+export interface DashboardsResponse {
+  fileId: string;
+  /** Send it back as `expectedVersion` when saving; `0` while nothing is stored. */
+  version: string;
+  /** In display order. */
+  dashboards: Dashboard[];
+  /** Every PP period code the dashboards use, with its dates as of today. */
+  periods: PeriodState[];
+}
+
 export interface DeleteFileResponse {
   fileId: string;
   fileName: string;
@@ -1078,6 +1146,13 @@ export interface SaveAccountingRulesRequest {
   scope?: string;
   /** Optional: the `version` the edit started from. When the rules in effect for the file moved on, nothing is saved (409 rules-changed). Omitted = last write wins. */
   expectedVersion?: string;
+}
+
+export interface SaveDashboardsRequest {
+  /** Optional: the `version` the edit started from. When the dashboards changed since, nothing is saved (409 dashboards-changed). Omitted = last write wins. */
+  expectedVersion?: string;
+  /** All dashboards of the file in display order; replaces what is stored. */
+  dashboards: DashboardInput[];
 }
 
 export interface SearchSource {

@@ -25,8 +25,8 @@ import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 
 /**
- * The one write path for settings documents beside the portfolios (accounting rules, quote source state, error
- * log): portfolio files go through {@link MutationExecutor}, everything else Folio stores goes through here.
+ * The one write path for settings documents beside the portfolios (accounting rules, dashboards, quote source
+ * state, error log): portfolio files go through {@link MutationExecutor}, everything else Folio stores goes through here.
  *
  * <p>An {@link #update} reads the document from disk under a per-document lock, checks the caller's expected
  * revision (409 with the store's conflict code, e.g. {@code rules-changed}, on a mismatch), applies the change to that fresh copy (a change that
