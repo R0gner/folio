@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.folio.StubQuoteFeed.Script;
 import dev.folio.core.PortfolioClientAdapter;
+import dev.folio.core.QuoteRefresh;
 import dev.folio.core.model.CoreModels.QuoteRefreshCoreResult;
 import dev.folio.service.CalculationService;
 import dev.folio.service.ExchangeRateService;
@@ -53,8 +54,6 @@ class QuoteRefreshParallelTest {
     private static final SecurityPrice STORED = new SecurityPrice(TODAY.minusDays(1), Values.Quote.factorize(100));
     private static final SecurityPrice NEW = new SecurityPrice(TODAY, Values.Quote.factorize(105));
 
-    private final PortfolioClientAdapter adapter = new PortfolioClientAdapter();
-
     @BeforeAll
     static void installFeed() {
         StubQuoteFeed.install();
@@ -85,7 +84,7 @@ class QuoteRefreshParallelTest {
             await(allOpen);
         });
 
-        assertEquals(2, adapter.refreshQuotes(client).updatedSecurities());
+        assertEquals(2, refresh(client).updatedSecurities());
     }
 
     /** The sources are the grouping criteria of PP's own feeds, so a PP update that renames one shows up here. */
@@ -97,7 +96,7 @@ class QuoteRefreshParallelTest {
         Load load = new Load(limit);
         StubQuoteFeed.listen(load);
 
-        assertEquals(5, adapter.refreshQuotes(client(shares)).updatedSecurities());
+        assertEquals(5, refresh(client(shares)).updatedSecurities());
         assertEquals(limit, load.most.get());
         assertEquals(10, load.requests.get());
     }
@@ -106,7 +105,7 @@ class QuoteRefreshParallelTest {
     void atMostTenSourcesAreAskedAtOnce() {
         Load load = new Load(10);
         StubQuoteFeed.listen(load);
-        assertEquals(13, adapter.refreshQuotes(client(shares(13, i -> "host" + i + ".example"))).updatedSecurities());
+        assertEquals(13, refresh(client(shares(13, i -> "host" + i + ".example"))).updatedSecurities());
         assertEquals(10, load.most.get());
     }
 
@@ -133,7 +132,7 @@ class QuoteRefreshParallelTest {
             security.setPropertyValue(SecurityProperty.Type.FEED, "CHANGED", "by the feed");
         });
 
-        assertEquals(6, adapter.refreshQuotes(client).updatedSecurities());
+        assertEquals(6, refresh(client).updatedSecurities());
         assertEquals(List.of(), violations);
         for (int i = 0; i < shares.length; i++) {
             assertEquals("S" + i, shares[i].getName());
@@ -158,7 +157,7 @@ class QuoteRefreshParallelTest {
                 }));
         }
 
-        QuoteRefreshCoreResult result = adapter.refreshQuotes(client);
+        QuoteRefreshCoreResult result = refresh(client);
         assertEquals(List.of("SLOW: no closes", "SLOW: no latest", "FAST: no closes", "FAST: no latest"), result.errors());
         assertEquals(List.of("SLOW", "SLOW", "FAST", "FAST"), result.failures().stream().map(f -> f.securityName()).toList());
         assertEquals(1, result.updatedSecurities());
@@ -183,7 +182,7 @@ class QuoteRefreshParallelTest {
                 new WebAccessException("429", 429, List.of(), "")));
         }));
 
-        QuoteRefreshCoreResult result = adapter.refreshQuotes(client);
+        QuoteRefreshCoreResult result = refresh(client);
         assertEquals(3, limited.get(), "both requests of A, the first of B");
         assertEquals(3, result.updatedSecurities());
         assertEquals(2, result.failedSecurities());
@@ -197,7 +196,7 @@ class QuoteRefreshParallelTest {
         Client client = client(share("A", "page.example"), share("B", "page.example"));
         StubQuoteFeed.script("A", Script.merge(QuoteFeedData.withError(new IOException("broken",
             new WebAccessException("500", 500, List.of(), ""))), null));
-        QuoteRefreshCoreResult result = adapter.refreshQuotes(client);
+        QuoteRefreshCoreResult result = refresh(client);
         assertEquals(List.of("A: broken"), result.errors());
         assertEquals(1, result.updatedSecurities());
     }
@@ -208,7 +207,7 @@ class QuoteRefreshParallelTest {
     void theExchangeRatesLoadMeanwhileAndTheirFailureIsHarmless(@TempDir Path dir) throws Exception {
         Client client = client(share("SHARE", "page.example"));
         client.setBaseCurrency("EUR");
-        adapter.saveNew(client, dir.resolve("quotes.portfolio"), false);
+        new PortfolioClientAdapter().saveNew(client, dir.resolve("quotes.portfolio"), false);
         CountDownLatch ratesLoading = new CountDownLatch(1);
         AtomicBoolean returned = new AtomicBoolean();
         AtomicBoolean waitedFor = new AtomicBoolean();
@@ -282,6 +281,12 @@ class QuoteRefreshParallelTest {
         } catch (InterruptedException e) {
             throw new AssertionError(e);
         }
+    }
+
+    private static QuoteRefreshCoreResult refresh(Client client) {
+        QuoteRefresh refresh = QuoteRefresh.plan(client, s -> true, feedId -> true);
+        refresh.send();
+        return refresh.store(client);
     }
 
     private interface SourceOf {

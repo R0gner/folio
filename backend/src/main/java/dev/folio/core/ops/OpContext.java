@@ -1,9 +1,12 @@
 package dev.folio.core.ops;
 
+import dev.folio.core.Download;
 import dev.folio.core.model.WriteModels.WriteWarning;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * Per-run context of a changeset.
@@ -15,18 +18,32 @@ import java.util.function.Consumer;
  * @param progress receives progress events of long operations (e.g. one per analyzed import document);
  *                 may be called from worker threads
  * @param prepared what {@link Operation#preparation} fetched for the current operation
+ * @param download slot of the current operation, see {@link #downloaded}
  * @param newFeeds securities whose quotes are to be downloaded once the changeset is saved and unlocked
  */
 public record OpContext(boolean preview, String source, List<WriteWarning> warnings, Consumer<Object> progress,
-                        Object prepared, List<String> newFeeds) {
+                        Object prepared, DownloadSlot download, List<String> newFeeds) {
 
     public OpContext(boolean preview, String source, List<WriteWarning> warnings, Consumer<Object> progress) {
-        this(preview, source, warnings, progress, null, new ArrayList<>());
+        this(preview, source, warnings, progress, null, new DownloadSlot(), new ArrayList<>());
     }
 
     /** The same run, seen by the operation {@code result} was prepared for. */
     public OpContext withPrepared(Object result) {
-        return new OpContext(preview, source, warnings, progress, result, newFeeds);
+        return new OpContext(preview, source, warnings, progress, result, download, newFeeds);
+    }
+
+    public OpContext withDownload(DownloadSlot slot) {
+        return new OpContext(preview, source, warnings, progress, prepared, slot, newFeeds);
+    }
+
+    /**
+     * For an operation that needs the network and the state of the file: {@code plan} reads the model in the preview,
+     * the download then runs without any lock, and the commit gets it with its answers. Empty in every preview.
+     */
+    public <D extends Download> Optional<D> downloaded(Supplier<D> plan) {
+        Optional<D> answered = download.get(plan);
+        return preview ? Optional.empty() : answered;
     }
 
     public void loadQuotesAfterwards(String securityUuid) {

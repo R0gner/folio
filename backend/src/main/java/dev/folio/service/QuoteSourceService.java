@@ -36,6 +36,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import name.abuchen.portfolio.oauth.AuthenticationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -295,28 +296,25 @@ public class QuoteSourceService implements AutoCloseable {
         return Optional.ofNullable(state.lastRefreshes.get(fileId));
     }
 
-    /** Called after a download of every security of a file. */
-    public void recordFullRefresh(String fileId, LastRefresh refresh, List<QuoteFailure> failures) {
-        recordRefresh(fileId, failures);
-        updateQuietly(s -> s.lastRefreshes.put(fileId, refresh));
-    }
-
-    /** Replaces a file's failures. */
-    public void recordRefresh(String fileId, List<QuoteFailure> failures) {
+    /**
+     * Called after every quote refresh, with the failures of the securities it {@code covered}. Earlier failures stay
+     * for the other securities {@code inFile}, e.g. one that was added while the refresh was running.
+     *
+     * @param full set when the refresh was about every security of the file
+     */
+    public void recordRefresh(String fileId, Set<String> covered, Set<String> inFile, List<QuoteFailure> failures,
+                              @Nullable LastRefresh full) {
+        Predicate<QuoteFailure> stays = f -> inFile.contains(f.securityUuid()) && !covered.contains(f.securityUuid());
+        if (full == null && failures.isEmpty()
+            && state.lastRefreshFailures.getOrDefault(fileId, List.of()).stream().allMatch(stays)) return;
         updateQuietly(s -> {
-            if (failures == null || failures.isEmpty()) s.lastRefreshFailures.remove(fileId);
-            else s.lastRefreshFailures.put(fileId, failures.stream()
-                .map(f -> new QuoteFailure(f.securityUuid(), f.securityName(), f.feedId(), maskKeys(f.message())))
-                .toList());
+            List<QuoteFailure> all = new ArrayList<>(s.lastRefreshFailures.getOrDefault(fileId, List.of()));
+            all.removeIf(stays.negate());
+            failures.forEach(f -> all.add(new QuoteFailure(f.securityUuid(), f.securityName(), f.feedId(), maskKeys(f.message()))));
+            if (all.isEmpty()) s.lastRefreshFailures.remove(fileId);
+            else s.lastRefreshFailures.put(fileId, List.copyOf(all));
+            if (full != null) s.lastRefreshes.put(fileId, full);
         });
-    }
-
-    /** Called after quotes of single securities were loaded; the other securities' failures stay. */
-    public void recordRefresh(String fileId, Set<String> securityUuids, List<QuoteFailure> failures) {
-        List<QuoteFailure> all = new ArrayList<>(state.lastRefreshFailures.getOrDefault(fileId, List.of()));
-        if (!all.removeIf(f -> securityUuids.contains(f.securityUuid())) && failures.isEmpty()) return;
-        all.addAll(failures);
-        recordRefresh(fileId, all);
     }
 
     /** Removes all per-file state stored for a deleted portfolio file. */

@@ -4,15 +4,16 @@ import dev.folio.core.CodedException;
 import dev.folio.core.ErrorCode;
 import dev.folio.core.ErrorReporter;
 import dev.folio.core.PortfolioClientAdapter;
-import dev.folio.core.QuoteDownload;
+import dev.folio.core.QuoteRefresh;
 import dev.folio.core.QuoteSourceCatalog;
 import dev.folio.core.QuoteStatus;
 import dev.folio.core.QuoteStatus.LastRefresh;
 import dev.folio.core.QuoteStatus.QuoteStatusReport;
 import dev.folio.core.QuoteStatus.SecurityQuoteStatus;
+import dev.folio.core.model.ChangeModels.ChangesetResponse;
 import dev.folio.core.model.CoreModels.QuoteFailure;
 import dev.folio.core.model.CoreModels.QuoteRefreshCoreResult;
-import dev.folio.core.model.ChangeModels.ChangesetResponse;
+import dev.folio.core.model.Nullable;
 import dev.folio.core.ops.OpOutcome;
 import dev.folio.core.ops.Operation;
 import dev.folio.service.ServiceExceptions.ReadOnlyException;
@@ -24,17 +25,20 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Function;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.stream.Collectors;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Security;
 import org.slf4j.Logger;
@@ -71,6 +75,7 @@ public class QuoteUpdateService implements AutoCloseable {
     private QuoteSourceService quoteSources;
     private MutationExecutor mutations;
     private AuditLogService auditLog;
+    private final Map<String, Lock> refreshing = new ConcurrentHashMap<>();
 
     /** Loads quotes of new securities one after the other; more than this waits for the nightly refresh. */
     private final ThreadPoolExecutor loader = new ThreadPoolExecutor(1, 1, 30, TimeUnit.SECONDS,
@@ -191,12 +196,14 @@ public class QuoteUpdateService implements AutoCloseable {
             throw new IllegalStateException("Quote refresh is not wired to the MutationExecutor.");
         }
         long start = System.currentTimeMillis();
+        Lock running = lockRefresh(fileId);
         CompletableFuture<Void> rates = loadExchangeRates();
         Operation<AllSecurities> op = Operation.of("quotes.refresh", "Download quotes of every security.",
             AllSecurities.class, "QUOTES_REFRESHED", (client, in, ctx) -> {
+                Optional<QuoteRefresh> refresh = ctx.downloaded(() -> plan(client, null));
                 // The preview cannot know what the feeds return; the commit decides whether anything is saved.
-                if (ctx.preview()) return OpOutcome.changed(null, null, "Refresh quotes");
-                QuoteRefreshCoreResult core = fetch(fileId, client);
+                if (refresh.isEmpty()) return OpOutcome.changed(null, null, "Refresh quotes");
+                QuoteRefreshCoreResult core = store(fileId, refresh.get(), client, true);
                 String summary = summary(core);
                 OpOutcome out = core.updatedSecurities() > 0 ? OpOutcome.changed(null, core, summary)
                     : OpOutcome.unchanged(null, core, summary);
@@ -207,6 +214,7 @@ public class QuoteUpdateService implements AutoCloseable {
             response = mutations.executeOne(fileId, op, new AllSecurities(), false,
                 source == null || source.isBlank() ? "api" : source);
         } finally {
+            running.unlock();
             rates.join();
         }
         QuoteRefreshCoreResult core = (QuoteRefreshCoreResult) response.results().get(0).result();
@@ -217,7 +225,7 @@ public class QuoteUpdateService implements AutoCloseable {
     private QuoteRefreshResult refreshScheduled(String fileId) throws IOException {
         CompletableFuture<Void> rates = loadExchangeRates();
         try {
-            return saveWithoutSnapshot(fileId, "scheduler", client -> fetch(fileId, client));
+            return refreshWithoutSnapshot(fileId, "scheduler", null);
         } finally {
             rates.join();
         }
@@ -239,61 +247,55 @@ public class QuoteUpdateService implements AutoCloseable {
     }
 
     private void load(String fileId, Set<String> securityUuids) throws IOException {
-        // The download takes seconds, so it works on copies and no lock is held.
-        Map<String, Security> copies = registry.readLocked(fileId, m -> {
-            Map<String, Security> out = new LinkedHashMap<>();
-            m.client().getSecurities().stream().filter(s -> securityUuids.contains(s.getUUID()))
-                .forEach(s -> out.put(s.getUUID(), s.deepCopy()));
-            return out;
-        });
-        if (copies.isEmpty()) return;
         updateExchangeRates();
-        Client scratch = new Client();
-        copies.values().forEach(scratch::addSecurity);
-        QuoteRefreshCoreResult fetched = adapter.refreshQuotes(scratch, quoteSources == null ? id -> true : quoteSources::feedReady);
-        if (quoteSources != null) {
-            Map<String, String> originals = new HashMap<>();
-            copies.forEach((uuid, copy) -> originals.put(copy.getUUID(), uuid));
-            quoteSources.recordRefresh(fileId, copies.keySet(), fetched.failures().stream().map(f -> new QuoteFailure(
-                originals.get(f.securityUuid()), f.securityName(), f.feedId(), f.message())).toList());
-        }
-        if (fetched.updatedSecurities() == 0) return;
-        saveWithoutSnapshot(fileId, "folio", client -> {
-            int updated = 0;
-            for (Security live : client.getSecurities()) {
-                Security copy = copies.get(live.getUUID());
-                if (copy != null && QuoteDownload.adopt(copy, live)) updated++;
-            }
-            return new QuoteRefreshCoreResult(updated, 0, 0, List.of(), List.of(), 0, List.of());
-        });
+        refreshWithoutSnapshot(fileId, "folio", securityUuids);
     }
 
-    /** Changes prices only: saved without snapshot (the daily backup is the restore point), with an audit entry. */
-    private QuoteRefreshResult saveWithoutSnapshot(String fileId, String source, Function<Client, QuoteRefreshCoreResult> update)
+    /**
+     * Changes prices only: saved without snapshot (the daily backup is the restore point), with an audit entry.
+     *
+     * @param only null for every security of the file
+     */
+    private QuoteRefreshResult refreshWithoutSnapshot(String fileId, String source, @Nullable Set<String> only)
             throws IOException {
         long start = System.currentTimeMillis();
-        return registry.writeLocked(fileId, managed -> {
-            // Fix #8: Verify optimistic guard before mutating, and rollback/poison if save fails
-            persistence.verifyOptimisticGuard(managed);
-            QuoteRefreshCoreResult coreResult = update.apply(managed.client());
-            boolean saved = false;
-            if (coreResult.updatedSecurities() > 0) {
-                try {
-                    persistence.saveAtomically(managed);
-                    saved = true;
-                } catch (IOException | RuntimeException e) {
-                    rollbackFromDiskOrPoison(managed, e);
-                    throw e;
+        Lock running = lockRefresh(fileId);
+        try {
+            QuoteRefresh refresh = registry.readLocked(fileId, managed -> plan(managed.client(), only));
+            refresh.send();
+            return registry.writeLocked(fileId, managed -> {
+                // Fix #8: Verify optimistic guard before mutating, and rollback/poison if save fails
+                persistence.verifyOptimisticGuard(managed);
+                QuoteRefreshCoreResult coreResult = store(fileId, refresh, managed.client(), only == null);
+                boolean saved = false;
+                if (coreResult.updatedSecurities() > 0) {
+                    try {
+                        persistence.saveAtomically(managed);
+                        saved = true;
+                    } catch (IOException | RuntimeException e) {
+                        rollbackFromDiskOrPoison(managed, e);
+                        throw e;
+                    }
+                    if (auditLog != null) {
+                        String summary = summary(coreResult);
+                        auditLog.append(fileId, "QUOTES_REFRESHED", summary, null, List.of(), source,
+                            List.of("quotes.refresh"), List.of(new AuditLogService.ChangeDetail("quotes.refresh", null,
+                                List.of(), coreResult.updatedSecurities(), summary)));
+                    }
                 }
-                if (auditLog != null) {
-                    String summary = summary(coreResult);
-                    auditLog.append(fileId, "QUOTES_REFRESHED", summary, null, List.of(), source,
-                        List.of("quotes.refresh"), List.of(new AuditLogService.ChangeDetail("quotes.refresh", null,
-                            List.of(), coreResult.updatedSecurities(), summary)));
-                }
-            }
-            return result(fileId, managed.revision(), coreResult, saved, start);
-        });
+                return result(fileId, managed.revision(), coreResult, saved, start);
+            });
+        } finally {
+            running.unlock();
+        }
+    }
+
+    /** One refresh per file at a time, or the feeds would be asked twice for the same prices. Reads and edits go on. */
+    private Lock lockRefresh(String fileId) {
+        registry.require(fileId);
+        Lock lock = refreshing.computeIfAbsent(fileId, id -> new ReentrantLock());
+        lock.lock();
+        return lock;
     }
 
     private void requireWritable() {
@@ -321,15 +323,19 @@ public class QuoteUpdateService implements AutoCloseable {
         }
     }
 
-    private QuoteRefreshCoreResult fetch(String fileId, Client client) {
-        QuoteRefreshCoreResult coreResult = quoteSources == null
-            ? adapter.refreshQuotes(client)
-            : adapter.refreshQuotes(client, quoteSources::feedReady);
+    private QuoteRefresh plan(Client client, @Nullable Set<String> only) {
+        return QuoteRefresh.plan(client, s -> only == null || only.contains(s.getUUID()),
+            quoteSources == null ? id -> true : quoteSources::feedReady);
+    }
+
+    private QuoteRefreshCoreResult store(String fileId, QuoteRefresh refresh, Client client, boolean full) {
+        QuoteRefreshCoreResult core = refresh.store(client);
         if (quoteSources != null) {
-            quoteSources.recordFullRefresh(fileId,
-                new LastRefresh(Instant.now(), coreResult.updatedSecurities(), coreResult.failedSecurities()), coreResult.failures());
+            quoteSources.recordRefresh(fileId, refresh.covered(),
+                client.getSecurities().stream().map(Security::getUUID).collect(Collectors.toSet()), core.failures(),
+                full ? new LastRefresh(Instant.now(), core.updatedSecurities(), core.failedSecurities()) : null);
         }
-        return coreResult;
+        return core;
     }
 
     /** Audit text; a replaced series is named because it drops stored prices. */
