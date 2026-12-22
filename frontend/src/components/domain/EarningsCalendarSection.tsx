@@ -2,15 +2,14 @@ import { useId, useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { EarningsCalendarCell } from '@/api/types';
+import { CalendarAmount } from '@/components/domain/CalendarAmount';
 import { PageSection } from '@/components/layout/Page';
 import type { DataTableColumn } from '@/components/ui/DataTable';
 import { PagedList } from '@/components/ui/PagedList';
 import { ListSkeleton } from '@/components/ui/QueryState';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useDividendsQuery } from '@/hooks/useQueries';
-import { FROM_WIDE } from '@/lib/breakpoints';
-import { shouldUseWholeCalendarAmounts } from '@/lib/calendarFormat';
+import { calendarAmountFormats } from '@/lib/calendarFormat';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatShortMonth } from '@/lib/format';
 
@@ -35,7 +34,6 @@ function amountTone(value: number): string {
 export function EarningsCalendar() {
   const { t } = useTranslation();
   const { currency, locale, dateRange } = usePortfolio();
-  const wide = useMediaQuery(FROM_WIDE);
   const idPrefix = useId();
   const dividendsQuery = useDividendsQuery(dateRange);
   const data = dividendsQuery.data;
@@ -72,15 +70,12 @@ export function EarningsCalendar() {
     return list;
   }, [data?.calendar, t]);
 
-  const useWhole = useMemo(() => {
-    const calendar = data?.calendar;
-    if (!calendar) return false;
-    return shouldUseWholeCalendarAmounts([
-      calendar.grandGross,
-      ...calendar.monthTotals.map((c) => c.gross),
-      ...calendar.years.flatMap((y) => [y.gross, ...y.months.map((c) => c.gross)]),
-    ]);
-  }, [data?.calendar]);
+  const calendar = data?.calendar;
+  const formats = useMemo(() => {
+    const years = calendar?.years ?? [];
+    const months = [...(calendar?.monthTotals ?? []), ...years.flatMap((y) => y.months)].map((c) => c.gross);
+    return calendarAmountFormats(months, [calendar?.grandGross ?? 0, ...years.map((y) => y.gross)], activeCurrency, locale);
+  }, [calendar, activeCurrency, locale]);
 
   const columns = useMemo<DataTableColumn<CalendarTableRow>[]>(() => {
     const monthCols: DataTableColumn<CalendarTableRow>[] = MONTHS.map((m, idx) => ({
@@ -94,20 +89,14 @@ export function EarningsCalendar() {
         if (!cell || cell.paymentsCount === 0) {
           return <span className="text-fg-subtle">—</span>;
         }
-        const exact = formatCurrency(cell.gross, activeCurrency, locale);
-        const display = useWhole ? formatCurrency(cell.gross, activeCurrency, locale, { whole: true }) : exact;
         return (
-          <div title={exact}>
-            <div className={cn(row.isTotal ? 'font-semibold' : 'font-medium', amountTone(cell.gross))}>
-              {useWhole ? (
-                <>
-                  <span aria-hidden="true">{display}</span>
-                  <span className="sr-only">{exact}</span>
-                </>
-              ) : (
-                exact
-              )}
-            </div>
+          <div>
+            <CalendarAmount
+              value={cell.gross}
+              currency={activeCurrency}
+              format={formats.month}
+              className={cn(row.isTotal ? 'font-semibold' : 'font-medium', amountTone(cell.gross))}
+            />
             <div className="text-[10px] xl:text-[11px] text-fg-muted">
               {t('dividends.countShort', { count: cell.paymentsCount })}
             </div>
@@ -131,31 +120,17 @@ export function EarningsCalendar() {
         align: 'right',
         headerClassName: 'w-[4.5rem] xl:w-24 text-[11px] xl:text-xs',
         cellClassName: 'whitespace-nowrap tabular-nums font-semibold text-[11px] xl:text-xs tracking-tight xl:tracking-normal',
-        cell: (row) => {
-          const exact = formatCurrency(row.gross, activeCurrency, locale);
-          const roundTotal = useWhole && !wide;
-          const display = roundTotal ? formatCurrency(row.gross, activeCurrency, locale, { whole: true }) : exact;
-          return (
-            <div title={exact}>
-              <div className={amountTone(row.gross)}>
-                {roundTotal ? (
-                  <>
-                    <span aria-hidden="true">{display}</span>
-                    <span className="sr-only">{exact}</span>
-                  </>
-                ) : (
-                  exact
-                )}
-              </div>
-              <div className="text-[10px] xl:text-[11px] font-normal text-fg-muted">
-                {t('dividends.countShort', { count: row.paymentsCount })}
-              </div>
+        cell: (row) => (
+          <div>
+            <CalendarAmount value={row.gross} currency={activeCurrency} format={formats.total} className={amountTone(row.gross)} />
+            <div className="text-[10px] xl:text-[11px] font-normal text-fg-muted">
+              {t('dividends.countShort', { count: row.paymentsCount })}
             </div>
-          );
-        },
+          </div>
+        ),
       },
     ];
-  }, [activeCurrency, locale, t, wide, useWhole]);
+  }, [activeCurrency, locale, t, formats]);
 
   const renderMobileRow = (row: CalendarTableRow) => {
     const open = isRowOpen(row.id);
@@ -201,9 +176,16 @@ export function EarningsCalendar() {
                       <span>{formatShortMonth(m, locale)}</span>
                       {hasPayments && <span>{t('dividends.countShort', { count: cell.paymentsCount })}</span>}
                     </div>
-                    <div className={cn('text-xs truncate', hasPayments ? cn('font-medium', amountTone(cell.gross)) : 'text-fg-subtle')}>
-                      {hasPayments ? formatCurrency(cell.gross, activeCurrency, locale) : '—'}
-                    </div>
+                    {hasPayments ? (
+                      <CalendarAmount
+                        value={cell.gross}
+                        currency={activeCurrency}
+                        format={formats.phone}
+                        className={cn('text-xs truncate font-medium', amountTone(cell.gross))}
+                      />
+                    ) : (
+                      <div className="text-xs text-fg-subtle">—</div>
+                    )}
                   </div>
                 );
               })}

@@ -211,6 +211,45 @@ const COMPACT_UNITS: { size: number; en: string; de: string }[] = [
   { size: 1_000, en: 'k', de: 'k' },
 ];
 
+/** Whether amounts carry a one-character sign (`€`, `$`) and not a code (`CHF`). */
+export function hasCurrencySign(currency: string, locale: DisplayLocale): boolean {
+  try {
+    const parts = numberFormat(resolveIntlLocale(locale), { style: 'currency', currency }).formatToParts(0);
+    return parts.find((p) => p.type === 'currency')?.value.length === 1;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * An amount for narrow table cells: `378M €`, `12.3k €`, below 1,000 in whole units. At most `decimals` digits
+ * after the separator and none from 100 on; show the exact amount next to it (`title`, screen readers).
+ */
+export function formatCompactAmount(
+  value: number,
+  currency: string | null | undefined,
+  locale: DisplayLocale,
+  decimals: 0 | 1 = 1,
+): string {
+  if (areAmountsHidden(locale)) return hidden(value);
+  const abs = Math.abs(value);
+  const digits = (size: number) => (abs / size < 100 ? decimals : 0);
+  // The unit in which the rounded number is at least 1, so 999,999 reads 1M and not 1,000k.
+  const unit = COMPACT_UNITS.find((u) => Number((abs / u.size).toFixed(digits(u.size))) >= 1);
+  if (!unit) return formatCurrency(value, currency, locale, { whole: true });
+  try {
+    const parts = numberFormat(resolveIntlLocale(locale), {
+      ...(currency ? { style: 'currency', currency } : {}),
+      minimumFractionDigits: 0,
+      maximumFractionDigits: digits(unit.size),
+    }).formatToParts(value / unit.size);
+    const last = Math.max(...parts.map((p, i) => (p.type === 'integer' || p.type === 'fraction' ? i : -1)));
+    return parts.map((p, i) => (i === last ? `${p.value}${unit[language(locale)]}` : p.value)).join('');
+  } catch {
+    return formatCurrency(value, currency, locale, { whole: true });
+  }
+}
+
 /** Axis tick of an amount (portfolio value, dividends); empty while amounts are hidden. */
 export function formatCompactAxis(
   value: number | null | undefined,
