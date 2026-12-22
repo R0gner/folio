@@ -20,6 +20,7 @@ import dev.folio.core.report.TaxonomyReports;
 import dev.folio.core.report.TradeQuery;
 import dev.folio.core.report.TradeReports;
 import dev.folio.core.report.TransactionReports;
+import dev.folio.core.report.WealthReports;
 import java.math.BigDecimal;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -146,6 +147,11 @@ public class PortfolioClientAdapter {
     public RiskReport computeRisk(String fileId, Client client, String filter,
                                   LocalDate from, LocalDate to, String currency) {
         return RiskReports.risk(fileId, client, filter, from, to, currency);
+    }
+
+    public WealthReport computeWealth(String fileId, Client client, String filter,
+                                      LocalDate from, LocalDate to, String currency) {
+        return WealthReports.wealth(fileId, client, filter, from, to, currency);
     }
 
     public SecurityPerformanceReport computeSecurityPerformance(String fileId, Client client, String filter,

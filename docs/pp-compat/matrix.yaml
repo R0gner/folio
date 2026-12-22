@@ -2572,20 +2572,22 @@ features:
   weight: 3
   pp_since: vor 2021
   view:
-    status: partial
-    since: 0.1.0
-    note: Wert + investiertes Kapital (0.1.0), Zu-/Abfluss-Balken (0.1.6); keine Delta-/Ertrags-/Gebühren-/Steuer-Reihen
+    status: done
+    since: 0.4.0
+    note: Performance → „Vermögen im Zeitverlauf“ mit schaltbaren Linien für Gesamtwert, investiertes Kapital, Gewinn (Delta), Erträge, Gebühren und Steuern (aufsummiert); Zu-/Abfluss-Balken in der Übersicht
+    history: [{v: 0.1.0, status: partial}]
   edit:
     status: n/a
     since: null
   api:
-    status: partial
-    since: 0.1.0
-    note: Wert, investiertes Kapital, Delta, Zu-/Abflüsse (cashflows 0.1.6); keine Ertrags-/Gebühren-/Steuerreihen
+    status: done
+    since: 0.4.0
+    note: GET /performance/wealth (Tagesreihen, Erträge vor Steuern wie in der Performance-Berechnung), Zu-/Abflüsse in GET /performance
+    history: [{v: 0.1.0, status: partial}]
   sources:
   - 'handbuch: en/reference/view/reports/statement/statement-chart.md'
   - 'client: StatementOfAssetsHistoryView'
-  - 'folio: PerformanceChart'
+  - 'folio: WealthChart, PerformanceChart'
 - id: VER-06
   area: VER
   name: Bestandsdiagramm

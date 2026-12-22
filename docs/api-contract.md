@@ -618,6 +618,31 @@ The figures of PP's risk widgets and its drawdown chart, measured on the accumul
 - `highestValue` is the largest total value in the period, deposits included: PP's "All Time High" widget. `belowHighestValue` is the distance of the last total value to it, so a removal counts too (unlike `currentDrawdown`); `null` while the value never was above 0.
 - Without any holding in the period every figure except `riskFreeRate` is `null` and `series` is empty.
 
+### `GET /api/v1/files/{id}/performance/wealth`
+Query params: `filter`, `from`, `to`, `currency`.
+
+The series of PP's statement of assets chart, one value per day. MCP: `folio_get_wealth`.
+```json
+{
+  "fileId": "sample",
+  "filter": "all",
+  "currency": "EUR",
+  "from": "2025-12-09",
+  "to": "2026-12-09",
+  "dates": ["2025-12-09", "2025-12-10"],
+  "totalValue": [105200.00, 105620.40],
+  "investedCapital": [105200.00, 105200.00],
+  "gain": [0.00, 420.40],
+  "earnings": [0.00, 12.50],
+  "fees": [0.00, 0.00],
+  "taxes": [0.00, 3.30]
+}
+```
+- Every list has one entry per day of `dates`, which ends today at the latest. All of them are empty without any holding in the period.
+- `investedCapital` is PP's invested capital of the period: the value on the first day plus deposits minus removals since. `/performance` has the other one, `series[].investedCapital`, counted since the first booking. `gain` is `totalValue` minus `investedCapital` (PP's delta).
+- `earnings` (dividends and interest before taxes, minus interest charges), `fees` and `taxes` (refunds subtracted) are running totals; fees and taxes paid are positive. As in all reports, bookings of the first day belong to the initial value.
+- The last entries match `/performance/calculation`: `totalValue` = `FINAL_VALUE`, `investedCapital` = `INITIAL_VALUE` + `TRANSFERS`, `earnings` = `EARNINGS`, `fees` = −`FEES`, `taxes` = −`TAXES`, `gain` = `absoluteGain` + `DIFFERENCE`.
+
 ### `GET /api/v1/files/{id}/performance/securities`
 Query params: `filter`, `from`, `to`, `currency`, `prices`, `costMethod` (`fifo` default, as in PP, or `moving_average`).
 

@@ -6,6 +6,7 @@ import { PerformanceCalculation } from '@/components/domain/PerformanceCalculati
 import { Risk } from '@/components/domain/Risk';
 import { SecurityPerformanceSection } from '@/components/domain/SecurityPerformance';
 import { TimeframeBar } from '@/components/domain/TimeframeBar';
+import { Wealth } from '@/components/domain/Wealth';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { monthlyShareModel } from '@/components/share/monthlyShareModel';
@@ -32,6 +33,9 @@ export function PerformancePage() {
       <PageHeader title={t('performance.title')} actions={<TimeframeBar className="w-full md:w-auto" />} />
       <PageSection title={t('performance.calculation')}>
         <PerformanceCalculation />
+      </PageSection>
+      <PageSection title={t('performance.wealth.title')} detached>
+        <Wealth />
       </PageSection>
       <PageSection title={t('performance.monthly')} aside={t('performance.monthlyHint')} detached>
         <MonthlyReturns />

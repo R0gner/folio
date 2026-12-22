@@ -103,7 +103,6 @@ public final class CalculationReports {
         };
     }
 
-    /** PP lists the bookings of a category but not what each one added, so its share is read the way PP sums it up. */
     private static List<CalculationBooking> bookings(List<TransactionPair<?>> pairs, CategoryType type,
                                                      CurrencyConverter converter) {
         List<CalculationBooking> result = new ArrayList<>();
@@ -111,22 +110,28 @@ public final class CalculationReports {
             if (pair.getTransaction().getSecurity() != null || !(pair.getTransaction() instanceof AccountTransaction tx)) {
                 continue;
             }
-            Money amount = switch (tx.getType()) {
-                case DIVIDENDS, INTEREST -> switch (type) {
-                    case FEES -> tx.getUnitSum(Transaction.Unit.Type.FEE, converter);
-                    case TAXES -> tx.getUnitSum(Transaction.Unit.Type.TAX, converter);
-                    default -> tx.getGrossValue();
-                };
-                default -> tx.getMonetaryAmount();
-            };
-            boolean negative = switch (tx.getType()) {
-                case DIVIDENDS, INTEREST -> type != CategoryType.EARNINGS;
-                case FEES_REFUND, TAX_REFUND -> false;
-                default -> true;
-            };
-            result.add(booking(pair, amount, negative, converter));
+            result.add(booking(pair, share(tx, type, converter), false, converter));
         }
         return newestFirst(result);
+    }
+
+    /**
+     * What a booking adds to earnings, fees or taxes, in the reporting currency and signed by what it does to the
+     * value. PP lists the bookings of a category but not the share of each, so it is read the way PP sums it up.
+     */
+    static Money share(Transaction tx, CategoryType type, CurrencyConverter converter) {
+        Transaction.Unit.Type unit = type == CategoryType.FEES ? Transaction.Unit.Type.FEE : Transaction.Unit.Type.TAX;
+        if (!(tx instanceof AccountTransaction booking)) {
+            return tx.getUnitSum(unit, converter).multiply(-1);
+        }
+        LocalDate date = tx.getDateTime().toLocalDate();
+        return switch (booking.getType()) {
+            case DIVIDENDS, INTEREST -> type == CategoryType.EARNINGS
+                ? converter.convert(date, tx.getGrossValue())
+                : tx.getUnitSum(unit, converter).multiply(-1);
+            case FEES_REFUND, TAX_REFUND -> converter.convert(date, tx.getMonetaryAmount());
+            default -> converter.convert(date, tx.getMonetaryAmount()).multiply(-1);
+        };
     }
 
     /** Deposits and removals; deliveries count as both do in PP. */

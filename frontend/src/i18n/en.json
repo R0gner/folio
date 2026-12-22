@@ -166,6 +166,20 @@
     "ofWhichCurrency": "of which currency {{amount}}",
     "booking": "Transaction",
     "amount": "Amount",
+    "wealth": {
+      "title": "Wealth over time",
+      "legend": "Lines in the chart",
+      "none": "Choose at least one line",
+      "hint": "Invested capital: value at the start of the period plus deposits, minus withdrawals. Earnings (before taxes), fees and taxes are added up since the start.",
+      "series": {
+        "totalValue": "Total value",
+        "investedCapital": "Invested capital",
+        "gain": "Gain",
+        "earnings": "Earnings",
+        "fees": "Fees",
+        "taxes": "Taxes"
+      }
+    },
     "monthly": "Monthly returns",
     "monthlyHint": "TTWROR, first and last month in full",
     "monthlyEmpty": "Nothing was held in this period",

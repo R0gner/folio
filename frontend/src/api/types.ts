@@ -96,6 +96,7 @@ export type {
   DrawdownPoint,
   RiskReport,
   RiskSpan,
+  WealthReport,
   PricePoint,
   ProblemDetail,
   QuarterlyCost,

@@ -142,7 +142,7 @@ async function main() {
       const perf = await fetchJson(`/files/${fid}/performance${qs}`);
       writeJson(`${fdir}/performance/${tf}.json`, perf);
 
-      for (const part of ['calculation', 'monthly', 'contributors', 'securities', 'risk']) {
+      for (const part of ['calculation', 'monthly', 'contributors', 'securities', 'risk', 'wealth']) {
         const report = await fetchJson(`/files/${fid}/performance/${part}${qs}`);
         writeJson(`${fdir}/performance-${part}/${tf}.json`, report);
       }

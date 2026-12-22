@@ -2423,6 +2423,21 @@ export interface WatchlistsReport {
   watchlists: WatchlistState[];
 }
 
+export interface WealthReport {
+  fileId: string;
+  filter: string;
+  currency: string;
+  from: IsoDate;
+  to: IsoDate;
+  dates: IsoDate[];
+  totalValue: number[];
+  investedCapital: number[];
+  gain: number[];
+  earnings: number[];
+  fees: number[];
+  taxes: number[];
+}
+
 export interface WriteWarning {
   /** Stable warning code; clients translate warnings.<code>. */
   code: string;

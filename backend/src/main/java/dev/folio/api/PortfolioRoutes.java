@@ -31,6 +31,7 @@ import dev.folio.core.model.CoreModels.TaxonomyHistoryReport;
 import dev.folio.core.model.CoreModels.TradesReport;
 import dev.folio.core.model.CoreModels.PlansOverview;
 import dev.folio.core.model.CoreModels.TransactionsPage;
+import dev.folio.core.model.CoreModels.WealthReport;
 import dev.folio.core.ops.AttributeOps.AttributesReport;
 import dev.folio.core.ops.PlanOps.PlansReport;
 import dev.folio.core.ops.ReportingPeriodOps.ReportingPeriodsReport;
@@ -168,6 +169,12 @@ public class PortfolioRoutes {
         api.get("/api/v1/files/{id}/performance/risk", RiskReport.class, ctx -> {
             QueryParams.Range range = range(ctx);
             return reports(ctx).getRisk(ctx.pathParam("id"), ctx.queryParam("filter"), range.from(), range.to(),
+                currency(ctx));
+        }).query(FILTER, FROM, TO, CURRENCY, PRICES);
+
+        api.get("/api/v1/files/{id}/performance/wealth", WealthReport.class, ctx -> {
+            QueryParams.Range range = range(ctx);
+            return reports(ctx).getWealth(ctx.pathParam("id"), ctx.queryParam("filter"), range.from(), range.to(),
                 currency(ctx));
         }).query(FILTER, FROM, TO, CURRENCY, PRICES);
 

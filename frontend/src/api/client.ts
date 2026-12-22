@@ -75,6 +75,7 @@ import type {
   ClientFiltersResponse,
   ReportingPeriodsResponse,
   RiskReport,
+  WealthReport,
   SecurityPricesReport,
 } from './types';
 import type {
@@ -568,6 +569,21 @@ export const api = {
         )
       : request<RiskReport>(
           `/files/${encodeURIComponent(fileId)}/performance/risk${buildQuery({
+            filter: params?.filter,
+            from: params?.from,
+            to: params?.to,
+            currency: params?.currency,
+            prices: params?.prices,
+          })}`,
+        ),
+
+  getWealth: (fileId: string, params?: CommonQueryParams) =>
+    IS_DEMO_MODE
+      ? fetchDemoJson<WealthReport>(
+          `files/${encodeURIComponent(fileId)}/performance-wealth/${resolveDemoTimeframe(params?.from)}.json`,
+        )
+      : request<WealthReport>(
+          `/files/${encodeURIComponent(fileId)}/performance/wealth${buildQuery({
             filter: params?.filter,
             from: params?.from,
             to: params?.to,
