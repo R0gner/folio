@@ -11,6 +11,7 @@ import type {
   AuthActionResponse,
   AuthStatusResponse,
   BackupsResponse,
+  CostsResponse,
   CsvImportPreset,
   DashboardInput,
   DashboardsResponse,
@@ -435,6 +436,26 @@ export const api = {
             currency: params?.currency,
           })}`,
         ),
+
+  getFees: (fileId: string, params?: CommonQueryParams) =>
+    request<CostsResponse>(
+      `/files/${encodeURIComponent(fileId)}/fees${buildQuery({
+        filter: params?.filter,
+        from: params?.from,
+        to: params?.to,
+        currency: params?.currency,
+      })}`,
+    ),
+
+  getTaxes: (fileId: string, params?: CommonQueryParams) =>
+    request<CostsResponse>(
+      `/files/${encodeURIComponent(fileId)}/taxes${buildQuery({
+        filter: params?.filter,
+        from: params?.from,
+        to: params?.to,
+        currency: params?.currency,
+      })}`,
+    ),
 
   getTaxonomies: (
     fileId: string,

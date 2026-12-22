@@ -256,6 +256,16 @@ public class McpRoutes {
                 yield calculations.getDividends(reqStr(args, "fileId"), optStr(args, "filter"),
                     range.from(), range.to(), optCurrency(args));
             }
+            case "folio_list_fees" -> {
+                QueryParams.Range range = optRange(args);
+                yield calculations.getFees(reqStr(args, "fileId"), optStr(args, "filter"),
+                    range.from(), range.to(), optCurrency(args));
+            }
+            case "folio_list_taxes" -> {
+                QueryParams.Range range = optRange(args);
+                yield calculations.getTaxes(reqStr(args, "fileId"), optStr(args, "filter"),
+                    range.from(), range.to(), optCurrency(args));
+            }
             case "folio_get_taxonomy_history" -> {
                 QueryParams.Range range = optRange(args);
                 yield reports(args).getTaxonomyHistory(reqStr(args, "fileId"), reqStr(args, "taxonomyId"),
@@ -512,7 +522,11 @@ public class McpRoutes {
             objSchema(withProp(periodProps(), "prices", pricesProp()), List.of("fileId"))));
         tools.add(tool("folio_get_instrument", "Everything about one security: master data, position and gains, price history, transactions and events. Same as GET /instruments/{uuid}.",
             objSchema(withProps(periodProps(), "prices", pricesProp(), "uuid", strProp("Security UUID")), List.of("fileId", "uuid"))));
-        tools.add(tool("folio_list_dividends", "Dividends and interest per period, per security and per month/year. Same as GET /dividends.",
+        tools.add(tool("folio_list_dividends", "Dividends and interest per period, per security, per account and per month/quarter/year. Same as GET /dividends.",
+            objSchema(periodProps(), List.of("fileId"))));
+        tools.add(tool("folio_list_fees", "Fees paid and fee refunds per month/quarter/year, calendar, security and account. Same as GET /fees.",
+            objSchema(periodProps(), List.of("fileId"))));
+        tools.add(tool("folio_list_taxes", "Taxes paid and tax refunds per month/quarter/year, calendar, security and account. Same as GET /taxes.",
             objSchema(periodProps(), List.of("fileId"))));
         tools.add(tool("folio_get_taxonomy_history", "Value of each category of one taxonomy over time. Same as GET /taxonomies/{taxonomyId}/history.",
             objSchema(withProps(periodProps(), "prices", pricesProp(), "taxonomyId", strProp("Taxonomy id")), List.of("fileId", "taxonomyId"))));

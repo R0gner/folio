@@ -289,6 +289,27 @@ export function useDividendsQuery(overrideRange?: { from?: string; to?: string }
   });
 }
 
+export function useCostsQuery(
+  kind: 'fees' | 'taxes',
+  overrideRange?: { from?: string; to?: string },
+  enabled = true,
+) {
+  const { selectedFileId, filter, currency } = usePortfolio();
+  const { authenticated } = useAuth();
+  const from = overrideRange?.from;
+  const to = overrideRange?.to;
+  return useQuery({
+    queryKey: [kind, selectedFileId, filter, currency, from, to],
+    queryFn: () => {
+      const params = { filter, from, to, currency };
+      return kind === 'fees' ? api.getFees(selectedFileId!, params) : api.getTaxes(selectedFileId!, params);
+    },
+    enabled: enabled && Boolean(selectedFileId) && authenticated,
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+  });
+}
+
 /** `to`: value the categories as of that day (default today). */
 export function useTaxonomiesQuery(to?: string) {
   const { selectedFileId, filter, currency } = usePortfolio();

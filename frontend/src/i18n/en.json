@@ -16,7 +16,7 @@
     "accounts": "Accounts & Depots",
     "trades": "Trades",
     "performance": "Performance",
-    "dividends": "Dividends",
+    "dividends": "Income & costs",
     "taxonomies": "Allocation",
     "transactions": "Transactions",
     "activity": "Log",
@@ -309,7 +309,7 @@
     "noTransactions": "No transactions recorded for this security."
   },
   "dividends": {
-    "title": "Dividends & Earnings",
+    "title": "Income & costs",
     "totalDividends": "Total Dividends",
     "totalTaxes": "Taxes Paid",
     "netDividends": "Net Earnings",
@@ -341,7 +341,34 @@
     "netTotal": "Net Total",
     "payments": "Payments",
     "lastPayment": "Last Payment",
-    "empty": "No dividend payments found for the selected period."
+    "empty": "No dividend payments found for the selected period.",
+    "tabsLabel": "Earnings, fees and taxes",
+    "tabEarnings": "Earnings",
+    "tabFees": "Fees",
+    "tabTaxes": "Taxes"
+  },
+  "costs": {
+    "feesPaid": "Fees Paid",
+    "feesRefunds": "Fee Refunds",
+    "feesNet": "Net Fees",
+    "feesChartTitle": "Fees Over Time",
+    "feesCalendarTitle": "Fee Calendar",
+    "feesEmpty": "No fees found for the selected period.",
+    "taxesPaid": "Taxes Paid",
+    "taxesRefunds": "Tax Refunds",
+    "taxesNet": "Net Taxes",
+    "taxesChartTitle": "Taxes Over Time",
+    "taxesCalendarTitle": "Tax Calendar",
+    "taxesEmpty": "No taxes found for the selected period.",
+    "paid": "Paid",
+    "refunds": "Refunds",
+    "net": "Net",
+    "entries": "Bookings",
+    "lastEntry": "Last Booking",
+    "accountOrDepot": "Account / Depot",
+    "accountBreakdownTitle": "Breakdown by Account & Depot",
+    "entriesSummary_one": "{{count}} booking",
+    "entriesSummary_other": "{{count}} bookings"
   },
   "taxonomies": {
     "title": "Allocation",

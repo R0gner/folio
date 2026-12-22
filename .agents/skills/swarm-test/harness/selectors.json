@@ -6,12 +6,14 @@
     {"route":"/transactions","role":"link","en":"Transactions","de":"Buchungen","key":"nav.transactions"},
     {"route":"/accounts","role":"link","en":"Accounts & Depots","de":"Konten & Depots","key":"nav.accounts"},
     {"route":"/watchlists","role":"link","en":"Watchlist","de":"Watchlist","key":"nav.watchlists"},
+    {"route":"/performance","role":"link","en":"Performance","de":"Performance","key":"nav.performance"},
     {"route":"/taxonomies","role":"link","en":"Allocation","de":"Allokation","key":"nav.taxonomies"},
-    {"route":"/dividends","role":"link","en":"Dividends","de":"Dividenden","key":"nav.dividends"},
+    {"route":"/dividends","role":"link","en":"Income & costs","de":"Erträge & Kosten","key":"nav.dividends"},
     {"route":"/trades","role":"link","en":"Trades","de":"Trades","key":"nav.trades"},
     {"route":"/data/securities","role":"link","en":"Securities","de":"Wertpapiere","key":"nav.dataSecurities"},
     {"route":"/data/taxonomies","role":"link","en":"Classifications","de":"Klassifizierungen","key":"nav.dataTaxonomies"},
     {"route":"/data/plans","role":"link","en":"Savings plans","de":"Sparpläne","key":"nav.dataPlans"},
+    {"route":"/data/dashboards","role":"link","en":"Dashboards","de":"Dashboards","key":"nav.dataDashboards"},
     {"route":"/data/files","role":"link","en":"Files","de":"Dateien","key":"nav.dataFiles"},
     {"route":"/activity","role":"link","en":"Log","de":"Protokoll","key":"nav.activity"},
     {"route":"/notices","role":"link","en":"Alerts","de":"Meldungen","key":"nav.notices"},
@@ -42,8 +44,33 @@
       {"role":"tree","en":"Category","de":"Kategorie","key":"controls.categoryFilter","on":"ul"},
       {"role":"dialog","en":"Category","de":"Kategorie","key":"controls.categoryFilter","on":"BottomSheet"}
     ],
+    "components/domain/Contributors.tsx": [
+      {"role":"text","en":"Winners","de":"Gewinner","key":"performance.winners","on":"Side"},
+      {"role":"text","en":"Losers","de":"Verlierer","key":"performance.losers","on":"Side"}
+    ],
+    "components/domain/CostByAccountSection.tsx": [
+      {"role":"text","en":"Breakdown by Account & Depot","de":"Aufschlüsselung nach Konto & Depot","key":"costs.accountBreakdownTitle","on":"PageSection"}
+    ],
+    "components/domain/CostBySecuritySection.tsx": [
+      {"role":"text","en":"Breakdown by Security","de":"Aufschlüsselung nach Wertpapier","key":"dividends.breakdownTitle","on":"PageSection"}
+    ],
     "components/domain/DrilldownDonut.tsx": [
       {"role":"navigation","en":"Allocation breadcrumb","de":"Pfad der Aufteilung","key":"taxonomies.breadcrumb","on":"nav"}
+    ],
+    "components/domain/EarningsByAccountSection.tsx": [
+      {"role":"text","en":"Breakdown by Account","de":"Aufschlüsselung nach Konto","key":"dividends.accountBreakdownTitle","on":"PageSection"}
+    ],
+    "components/domain/EarningsBySecuritySection.tsx": [
+      {"role":"text","en":"Breakdown by Security","de":"Aufschlüsselung nach Wertpapier","key":"dividends.breakdownTitle","on":"PageSection"}
+    ],
+    "components/domain/EarningsCalendarSection.tsx": [
+      {"role":"text","en":"Payment Calendar","de":"Zahlungskalender","key":"dividends.calendarTitle","on":"PageSection"}
+    ],
+    "components/domain/EarningsKpis.tsx": [
+      {"role":"region","en":"Income & costs","de":"Erträge & Kosten","key":"dividends.title","on":"section"},
+      {"role":"text","en":"Total Dividends","de":"Dividenden gesamt","key":"dividends.totalDividends","on":"KpiCard"},
+      {"role":"text","en":"Taxes Paid","de":"Gezahlte Steuern","key":"dividends.totalTaxes","on":"KpiCard"},
+      {"role":"text","en":"Net Earnings","de":"Nettoerträge","key":"dividends.netDividends","on":"KpiCard"}
     ],
     "components/domain/ImportModal.tsx": [
       {"role":"dialog","en":"Import PDF / CSV","de":"PDF / CSV importieren","key":"import.title","on":"ModalDialog"},
@@ -61,12 +88,6 @@
     "components/domain/LedgerPanel.tsx": [
       {"role":"text","en":"Bookings","de":"Umsätze","key":"accounts.bookings","on":"PageSection"},
       {"role":"text","en":"Positions","de":"Bestand","key":"accounts.positions","on":"PageSection"}
-    ],
-    "components/domain/OverviewKpis.tsx": [
-      {"role":"text","en":"Total Gain","de":"Gesamtgewinn","key":"overview.totalGain","on":"KpiCard"},
-      {"role":"text","en":"TTWROR","de":"TTWROR","key":"overview.ttwror","on":"KpiCard"},
-      {"role":"text","en":"IRR (Annualized)","de":"IZF (p. a.)","key":"overview.irr","on":"KpiCard"},
-      {"role":"text","en":"Cash","de":"Barbestand","key":"overview.cash","on":"KpiCard"}
     ],
     "components/domain/PerformancePanel.tsx": [
       {"role":"text","en":"No portfolio data available for this selection.","de":"Für diese Auswahl sind keine Portfoliodaten verfügbar.","key":"overview.noData","on":"EmptyState"},
@@ -226,6 +247,12 @@
     "components/ui/SplitView.tsx": [
       {"role":"separator","en":"Adjust width","de":"Breite anpassen","key":"common.resizePane","on":"div"}
     ],
+    "components/widgets/PerformanceWidget.tsx": [
+      {"role":"text","en":"No portfolio data available for this selection.","de":"Für diese Auswahl sind keine Portfoliodaten verfügbar.","key":"overview.noData","on":"EmptyState"}
+    ],
+    "components/widgets/WidgetTile.tsx": [
+      {"role":"link","en":"Open the page for {{name}}","de":"Seite zu {{name}} öffnen","key":"dashboards.more","on":"Link"}
+    ],
     "pages/AccountsPage.tsx": [
       {"role":"heading","en":"Accounts & Depots","de":"Konten & Depots","key":"accounts.title","on":"PageHeader"},
       {"role":"text","en":"Select an account or depot to see its balance and bookings.","de":"Wähle ein Konto oder Depot aus, um Stand und Umsätze zu sehen.","key":"accounts.selectHint","on":"EmptyState"}
@@ -235,12 +262,11 @@
       {"role":"dialog","en":"Backup","de":"Backup","key":"activity.backup","on":"DetailSheet"},
       {"role":"text","en":"Restore snapshot backup?","de":"Snapshot-Backup wiederherstellen?","key":"activity.restoreDialogTitle","on":"ConfirmDialog"}
     ],
+    "pages/DashboardPage.tsx": [
+      {"role":"text","en":"This dashboard has no tiles yet","de":"Dieses Dashboard hat noch keine Kacheln","key":"dashboards.noWidgets","on":"EmptyState"}
+    ],
     "pages/DividendsPage.tsx": [
-      {"role":"heading","en":"Dividends & Earnings","de":"Dividenden & Erträge","key":"dividends.title","on":"PageHeader"},
-      {"role":"region","en":"Dividends & Earnings","de":"Dividenden & Erträge","key":"dividends.title","on":"section"},
-      {"role":"text","en":"Total Dividends","de":"Dividenden gesamt","key":"dividends.totalDividends","on":"KpiCard"},
-      {"role":"text","en":"Taxes Paid","de":"Gezahlte Steuern","key":"dividends.totalTaxes","on":"KpiCard"},
-      {"role":"text","en":"Net Earnings","de":"Nettoerträge","key":"dividends.netDividends","on":"KpiCard"}
+      {"role":"heading","en":"Income & costs","de":"Erträge & Kosten","key":"dividends.title","on":"PageHeader"}
     ],
     "pages/HoldingsPage.tsx": [
       {"role":"heading","en":"Holdings","de":"Bestände","key":"holdings.title","on":"PageHeader"},
@@ -264,6 +290,12 @@
     "pages/OverviewPage.tsx": [
       {"role":"heading","en":"Portfolio Overview","de":"Portfolio-Übersicht","key":"overview.title","on":"PageHeader"},
       {"role":"region","en":"Performance","de":"Wertentwicklung","key":"overview.performanceChart","on":"section"}
+    ],
+    "pages/PerformancePage.tsx": [
+      {"role":"heading","en":"Performance","de":"Performance","key":"performance.title","on":"PageHeader"},
+      {"role":"text","en":"Calculation","de":"Berechnung","key":"performance.calculation","on":"PageSection"},
+      {"role":"text","en":"Monthly returns","de":"Monatsrenditen","key":"performance.monthly","on":"PageSection"},
+      {"role":"text","en":"Winners and losers","de":"Gewinner und Verlierer","key":"performance.contributors","on":"PageSection"}
     ],
     "pages/SettingsPage.tsx": [
       {"role":"heading","en":"Settings","de":"Einstellungen","key":"settings.title","on":"PageHeader"},
@@ -318,6 +350,14 @@
       {"role":"textbox","en":"Reference account","de":"Referenzkonto","key":"accounts.referenceAccount","on":"FormField"},
       {"role":"switch","en":"Active","de":"Aktiv","key":"data.accounts.active","on":"Switch"},
       {"role":"text","en":"Delete “{{name}}”?","de":"„{{name}}“ löschen?","key":"data.accounts.deleteTitle","on":"ConfirmDialog"}
+    ],
+    "pages/maintenance/DataDashboardsPage.tsx": [
+      {"role":"heading","en":"Dashboards","de":"Dashboards","key":"dashboards.title","on":"PageHeader"},
+      {"role":"text","en":"New dashboard","de":"Neues Dashboard","key":"dashboards.new","on":"PrimaryAction"},
+      {"role":"text","en":"Dashboards","de":"Dashboards","key":"dashboards.title","on":"ReorderList"},
+      {"role":"text","en":"Start from","de":"Ausgangspunkt","key":"dashboards.template","on":"ChoiceList"},
+      {"role":"textbox","en":"Name","de":"Name","key":"dashboards.name","on":"FormField"},
+      {"role":"text","en":"Delete dashboard?","de":"Dashboard löschen?","key":"dashboards.deleteTitle","on":"ConfirmDialog"}
     ],
     "pages/maintenance/DataFilesPage.tsx": [
       {"role":"heading","en":"Files","de":"Dateien","key":"data.files.title","on":"PageHeader"},

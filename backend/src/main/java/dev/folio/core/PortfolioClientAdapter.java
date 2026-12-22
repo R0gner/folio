@@ -4,6 +4,7 @@ import dev.folio.core.model.CoreModels.*;
 import dev.folio.core.report.AccountReports;
 import dev.folio.core.report.CalculationReports;
 import dev.folio.core.report.ContributorReports;
+import dev.folio.core.report.CostReports;
 import dev.folio.core.report.DividendReports;
 import dev.folio.core.report.HoldingsReports;
 import dev.folio.core.report.InstrumentReports;
@@ -171,6 +172,16 @@ public class PortfolioClientAdapter {
     public DividendsReport computeDividends(String fileId, Client client, String filter,
                                             LocalDate from, LocalDate to, String currency) {
         return DividendReports.dividends(fileId, client, filter, from, to, currency);
+    }
+
+    public CostReport computeFees(String fileId, Client client, String filter,
+                                  LocalDate from, LocalDate to, String currency) {
+        return CostReports.fees(fileId, client, filter, from, to, currency);
+    }
+
+    public CostReport computeTaxes(String fileId, Client client, String filter,
+                                   LocalDate from, LocalDate to, String currency) {
+        return CostReports.taxes(fileId, client, filter, from, to, currency);
     }
 
     public TaxonomiesReport computeTaxonomies(String fileId, Client client, String filter,
