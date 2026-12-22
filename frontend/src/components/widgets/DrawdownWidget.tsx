@@ -38,6 +38,7 @@ export const drawdownWidget: WidgetDefinition = {
   widths: [6, 8, 12],
   defaultWidth: 12,
   options: [],
+  figures: () => ['maxDrawdown'],
   placeholderClassName: 'min-h-[256px] md:min-h-[300px]',
   moreTo: PERFORMANCE_PATH,
   useReport: useDrawdown,

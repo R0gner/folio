@@ -92,6 +92,7 @@ export const performanceWidget: WidgetDefinition = {
   widths: [6, 8, 12],
   defaultWidth: 12,
   options: OPTIONS,
+  figures: (options) => (modeOf(options) === 'value' ? [] : ['ttwror']),
   placeholderClassName: 'min-h-[292px] md:min-h-[342px]',
   moreTo: PERFORMANCE_PATH,
   useReport: useComparedPerformance,

@@ -4,6 +4,7 @@ import { KpiCard } from '@/components/domain/KpiCard';
 import { useLiveTotal } from '@/hooks/useLive';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useOverviewQuery, useRiskQuery } from '@/hooks/useQueries';
+import { explainedBy } from '@/lib/figures';
 import { KPI_METRICS, kpiFigure, type KpiFigure, type KpiMetric } from '@/lib/kpiMetrics';
 import { RISK_METRICS, riskFigure, type RiskMetric } from '@/lib/riskMetrics';
 import { selectValue, type WidgetContentProps, type WidgetDefinition, type WidgetOptions } from './widget';
@@ -64,6 +65,7 @@ export const kpiWidget: WidgetDefinition = {
   widths: [3, 4, 6],
   defaultWidth: 3,
   options: OPTIONS,
+  figures: (options) => explainedBy(metricOf(options)),
   placeholderClassName: 'min-h-[92px] md:min-h-[106px]',
   defaultTitle: (options, t) => t(`dashboards.kpis.${metricOf(options)}`),
   useReport: useFigureReport,

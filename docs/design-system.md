@@ -145,6 +145,14 @@ Every `<Button>` carries one explicit semantic role.
 - **`ChoiceList`** (`components/ui/ChoiceList.tsx`): a few options that need a second line to choose between, with an optional small visual on the right (trading venues, quote sources with a `Sparkline`). The whole row is the target; an option that is not available yet stays visible but disabled and says why, and the list's `footer` holds the link that unlocks it or the button that unfolds more.
 - **`SegmentedControl`:** two or three modes of a view, see below.
 
+### Explaining a figure
+
+`FigureInfo` (`components/domain/FigureInfo.tsx`) is the only way to explain a key figure: an info button of 16 px (44 px to touch) that opens a `BottomSheet`, so it works by tap, keyboard and screen reader and Back closes it. Its texts are `figures.<id>` (`lib/figures.ts`): what the figure means, how it is worked out, an example.
+
+- **Where:** beside the label (`KpiCard explains=`), the section title (`PageSection info=`), the count of a list (`ListHeader info=`) or in a tile's header (`figures` of the `WidgetDefinition`). One button explains everything shown at its place. Never in a row of a list.
+- **Not** where the sentence already stands next to the figure (Risk card), and never as a hover-only `title`.
+- **Texts are checked against PP core**, not written from memory; a new figure needs an entry in every language (`figures.test.ts`).
+
 ### Navigation & View Switchers
 
 | Purpose | Component | Behavior |

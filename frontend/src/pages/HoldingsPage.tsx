@@ -8,6 +8,7 @@ import { DonutChart, type DonutSliceInput } from '@/components/charts/DonutChart
 import { DonutLegend } from '@/components/charts/DonutLegend';
 import { CHART_PALETTE } from '@/components/charts/chartTheme';
 import { AS_OF_STICKY_TOP, AsOfNotice, AsOfPicker } from '@/components/domain/AsOfPicker';
+import { FigureInfo } from '@/components/domain/FigureInfo';
 import { GroupByPicker } from '@/components/domain/GroupByPicker';
 import { holdingsShareModel } from '@/components/share/holdingsShareModel';
 import { ringShareModel } from '@/components/share/ringShareModel';
@@ -34,6 +35,7 @@ import { sortByValue, useSortState } from '@/hooks/useSort';
 import { accountPath, securityPath } from '@/lib/routes';
 import { cn } from '@/lib/cn';
 import { isIsoDate, todayIsoDate } from '@/lib/dates';
+import type { FigureId } from '@/lib/figures';
 import { formatCurrency, formatIrr, formatPercent, formatPrice, formatShares } from '@/lib/format';
 import { groupedRows, holdingRowKey, positionRows, type HoldingsRow } from '@/lib/holdingRows';
 import { SECURITY_RISK_METRICS, securityRiskFigure } from '@/lib/riskMetrics';
@@ -341,6 +343,16 @@ function useHoldingColumns(currency: string, pricesOf: (row: HoldingsRow) => Sec
 
 const noPrices = () => undefined;
 
+/** Columns whose figure is explained; one button above the list explains those shown. */
+const EXPLAINED: Partial<Record<string, FigureId>> = {
+  costBasis: 'costFifo',
+  averagePurchasePrice: 'costFifo',
+  totalGain: 'securityGain',
+  ttwror: 'ttwror',
+  irr: 'irr',
+  ...Object.fromEntries(SECURITY_RISK_METRICS.map((metric) => [metric, metric])),
+};
+
 /** What a link here hands over: the classification to group by. */
 const LINK_PARAMS = ['taxonomy'];
 
@@ -414,6 +426,7 @@ export function HoldingsPage() {
     () => columnChoice.ids.map((id) => defs.find((d) => d.id === id)).filter((d): d is HoldingColumn => Boolean(d)),
     [columnChoice.ids, defs],
   );
+  const explained = useMemo(() => [...new Set(columnChoice.ids.flatMap((id) => EXPLAINED[id] ?? []))], [columnChoice.ids]);
   const phoneExtra = columnChoice.isDefault ? undefined : shownColumns.find((d) => !DEFAULT_COLUMNS.some((id) => id === d.id));
 
   const phoneSort: { value: string; label: string }[] = [
@@ -636,6 +649,8 @@ export function HoldingsPage() {
             {isList && taxonomies.length > 0 && <GroupByPicker value={groupBy} onChange={setGroupBy} options={taxonomies} />}
             {/* The demo only has the exported day. */}
             {!IS_DEMO_MODE && <AsOfPicker value={shownDay} onChange={setAsOf} />}
+            {/* Phones: the row of the count is full. */}
+            {isList && <FigureInfo figures={explained} ofSecurity className="ml-1.5 md:hidden" />}
           </div>
         }
       />
@@ -692,6 +707,7 @@ export function HoldingsPage() {
                           ),
                         }
                   }
+                  info={<FigureInfo figures={explained} ofSecurity className="max-md:hidden" />}
                   views={viewSwitch}
                 />
                 <PagedList

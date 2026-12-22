@@ -21,6 +21,8 @@ export function Page({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
 interface PageSectionProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title'> {
   /** Section heading (h2). Omit for a bare content card (e.g. a list right below the page header). */
   title?: ReactNode;
+  /** Beside the title: the info button that explains the figures of the section. */
+  info?: ReactNode;
   /** Right side of the heading row: a count, a total or controls. */
   aside?: ReactNode;
   /** Mobile: start with its own top rule and a gap instead of sitting flush under the block above. */
@@ -30,7 +32,7 @@ interface PageSectionProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title'>
 /**
  * A content block of a page: full-bleed on mobile, rounded card on desktop, optional heading row.
  */
-export function PageSection({ title, aside, detached = false, className, children, ...props }: PageSectionProps) {
+export function PageSection({ title, info, aside, detached = false, className, children, ...props }: PageSectionProps) {
   return (
     <Card
       bleed
@@ -41,7 +43,16 @@ export function PageSection({ title, aside, detached = false, className, childre
     >
       {(title || aside) && (
         <CardHeader className="md:pb-3">
-          {typeof title === 'string' ? <CardTitle>{title}</CardTitle> : title}
+          {info ? (
+            <div className="flex min-w-0 items-center gap-1.5">
+              <CardTitle>{title}</CardTitle>
+              {info}
+            </div>
+          ) : typeof title === 'string' ? (
+            <CardTitle>{title}</CardTitle>
+          ) : (
+            title
+          )}
           {typeof aside === 'string' ? (
             <span className="text-xs text-fg-muted tabular-nums">{aside}</span>
           ) : (

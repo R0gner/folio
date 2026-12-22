@@ -159,6 +159,7 @@ export function SecurityDayFigures({ uuid, view, held }: { uuid: string; view: D
       {held && (
         <KpiCard
           label={t('day.contribution')}
+          explains={['dayContribution']}
           value={formatCurrency(own?.gain, contributors.data?.currency, locale, { signed: true })}
           subValue={own ? formatPercent(own.ttwror, locale, { signed: true, isRatio: true }) : undefined}
           trend={own && own.gain !== 0 ? (own.gain > 0 ? 'positive' : 'negative') : 'neutral'}

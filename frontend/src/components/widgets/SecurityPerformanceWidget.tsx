@@ -26,13 +26,15 @@ const OPTIONS: WidgetDefinition['options'] = [
   },
 ];
 
+const costMethodOf = (options: WidgetOptions) => selectValue({ options: OPTIONS }, options, 'costMethod') as CostMethod;
+
 function useReport(options: WidgetOptions) {
-  return useSecurityPerformanceQuery(selectValue({ options: OPTIONS }, options, 'costMethod') as CostMethod);
+  return useSecurityPerformanceQuery(costMethodOf(options));
 }
 
 function SecurityPerformanceWidgetContent({ options, title, aside }: WidgetContentProps) {
   const count = Number(selectValue({ options: OPTIONS }, options, 'count'));
-  const costMethod = selectValue({ options: OPTIONS }, options, 'costMethod') as CostMethod;
+  const costMethod = costMethodOf(options);
   return (
     <>
       <WidgetHeader title={title} aside={aside} />
@@ -48,6 +50,8 @@ export const securityPerformanceWidget: WidgetDefinition = {
   defaultWidth: 12,
   wide: true,
   options: OPTIONS,
+  figures: (options) => ['securityGain', 'ttwror', 'irr', costMethodOf(options) === 'fifo' ? 'costFifo' : 'costMovingAverage', 'dividendYield'],
+  ofSecurity: true,
   placeholderClassName: 'min-h-[340px]',
   moreTo: PERFORMANCE_PATH,
   useReport,

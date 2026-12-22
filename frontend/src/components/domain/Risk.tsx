@@ -72,7 +72,7 @@ export function RiskFigureList<M extends RiskMetric>({
                 {noteAction?.(metric)}
               </dd>
             )}
-            <dd className="col-span-2 mt-1 text-xs text-fg-muted">{t(`performance.riskHints.${metric}`)}</dd>
+            <dd className="col-span-2 mt-1 text-xs text-fg-muted">{t(`figures.${metric}.what`)}</dd>
           </div>
         );
       })}

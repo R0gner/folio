@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Contributors } from '@/components/domain/Contributors';
+import { FigureInfo } from '@/components/domain/FigureInfo';
 import { MonthlyReturns } from '@/components/domain/MonthlyReturns';
 import { PerformanceCalculation } from '@/components/domain/PerformanceCalculation';
 import { Risk } from '@/components/domain/Risk';
@@ -37,13 +38,18 @@ export function PerformancePage() {
       <PageSection title={t('performance.wealth.title')} detached>
         <Wealth />
       </PageSection>
-      <PageSection title={t('performance.monthly')} aside={t('performance.monthlyHint')} detached>
+      <PageSection title={t('performance.monthly')} info={<FigureInfo figures={['ttwror']} />} aside={t('performance.monthlyHint')} detached>
         <MonthlyReturns />
       </PageSection>
       <PageSection title={t('performance.risk')} aside={t('performance.riskHint')} detached>
         <Risk />
       </PageSection>
-      <PageSection title={t('performance.contributors')} aside={t('performance.contributorsHint')} detached>
+      <PageSection
+        title={t('performance.contributors')}
+        info={<FigureInfo figures={['securityGain', 'ttwror']} ofSecurity />}
+        aside={t('performance.contributorsHint')}
+        detached
+      >
         <Contributors />
       </PageSection>
       <SecurityPerformanceSection />

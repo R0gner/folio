@@ -2,6 +2,7 @@ import { useId, useMemo, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { CalculationItem, CalculationLine } from '@/api/types';
+import { FigureInfo } from '@/components/domain/FigureInfo';
 import type { DataTableColumn } from '@/components/ui/DataTable';
 import { DetailSheet, RowSheet } from '@/components/ui/DetailSheet';
 import { PagedList } from '@/components/ui/PagedList';
@@ -77,7 +78,10 @@ export function PerformanceCalculation() {
                 {line.type === 'CURRENCY_GAINS' && (
                   <li className={cn(ROW, 'min-h-11 py-2 bg-surface-subtle')}>
                     <span className="w-4 shrink-0" aria-hidden="true" />
-                    <span className="flex-1 min-w-0 text-sm font-semibold text-fg">{t('overview.totalGain')}</span>
+                    <span className="flex flex-1 min-w-0 items-center gap-1.5 text-sm font-semibold text-fg">
+                      {t('overview.totalGain')}
+                      <FigureInfo figures={['absoluteGain']} />
+                    </span>
                     <span className={cn('text-sm font-semibold tabular-nums whitespace-nowrap', tone(line.type, data.absoluteGain))}>
                       {formatCurrency(data.absoluteGain, currency, locale, { signed: true })}
                     </span>

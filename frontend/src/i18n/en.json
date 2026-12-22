@@ -241,17 +241,6 @@
     "risk": "Risk",
     "riskHint": "TTWROR, without the effect of deposits",
     "drawdownChart": "Drawdown over time",
-    "riskHints": {
-      "maxDrawdown": "The largest loss from a high to a later low.",
-      "currentDrawdown": "How far the return is below its last high at the end of the period.",
-      "longestDrawdown": "The longest time it took to get back above a high.",
-      "longestRecovery": "The longest time from a low back above the high before it.",
-      "volatility": "How much the daily returns swing around their average. Higher means a bumpier ride.",
-      "semiVolatility": "Like volatility, but only for the days below average.",
-      "sharpeRatio": "How much return beyond a risk-free investment each unit of volatility earned. Higher is better.",
-      "highestValue": "The highest total value in the period, deposits included.",
-      "belowHighestValue": "How far the total value at the end of the period is below its highest, withdrawals included."
-    },
     "riskNotes": {
       "days_one": "{{count}} day",
       "days_other": "{{count}} days",
@@ -268,6 +257,115 @@
       "label": "Rate per year in %",
       "hint": "What a safe investment would have earned, such as a savings account. Applies to the whole file, also in Portfolio Performance.",
       "invalid": "Enter a number between -100 and 100."
+    }
+  },
+  "figures": {
+    "explain": "Explain: {{names}}",
+    "title": "Key figures explained",
+    "withoutTaxes": "For a single security, TTWROR and IRR are before taxes. For the whole portfolio they are after taxes.",
+    "ttwror": {
+      "what": "How well the investments did, no matter when and how much money you added or took out.",
+      "how": "The return of every day is worked out and compounded over the period.",
+      "example": "Example: +10% in the first half-year and −5% in the second make +4.5%, even if you added a lot of money in between."
+    },
+    "ttwrorAnnualized": {
+      "what": "The TTWROR converted to one year, so that periods of different lengths can be compared.",
+      "how": "For periods shorter than a year it is scaled up and then says little.",
+      "example": "Example: +21% in two years are 10% per year."
+    },
+    "irr": {
+      "what": "The internal rate of return: the yearly interest rate your money earned. Unlike TTWROR, it counts when you invested how much.",
+      "how": "It is the rate at which the value at the start, all deposits and withdrawals and the value at the end balance out. For periods shorter than a year it is scaled up and can get very large.",
+      "example": "Example: 1,000 that grow to 1,100 in two years earned about 4.9% per year."
+    },
+    "absoluteGain": {
+      "what": "What you gained or lost in the period, in money.",
+      "how": "The value at the end less the value at the start and all deposits, plus withdrawals. Price gains, dividends and interest are included, fees and taxes already deducted.",
+      "example": "Example: 1,000 at the start, 500 deposited, 1,700 at the end: a gain of 200."
+    },
+    "securityGain": {
+      "what": "What a security gained or lost in the time shown, in money.",
+      "how": "Its value at the end plus sales and dividends, less its value at the start and purchases. Fees and taxes are already deducted."
+    },
+    "dayChange": {
+      "what": "How much the value changed on the last day with prices, compared with the day before. On weekends and holidays the last trading day stays.",
+      "how": "Deposits and withdrawals of that day are left out."
+    },
+    "dayContribution": {
+      "what": "What your shares of this security gained or lost on this day, compared with the day before.",
+      "how": "Purchases and sales of the day count with their price, dividends are included, fees and taxes deducted."
+    },
+    "investedCapital": {
+      "what": "The money you put in since the first transaction, less what you took out.",
+      "how": "Deposits and withdrawals count, and securities delivered in or out with their value. Price changes, purchases and sales do not change it.",
+      "example": "Example: 5,000 deposited and 1,000 withdrawn make 4,000, whatever the portfolio is worth today."
+    },
+    "costFifo": {
+      "name": "Purchase value (FIFO)",
+      "what": "What you paid for the shares you still hold, including fees and taxes of the purchase.",
+      "how": "In a sale, the shares of a depot that were bought first count as sold first (first in, first out).",
+      "example": "Example: 10 shares bought at 10, then 10 at 20. After selling 10, those at 20 remain: a purchase value of 200."
+    },
+    "costMovingAverage": {
+      "name": "Purchase value (moving average)",
+      "what": "What you paid for the shares you still hold, with every share counted at the average price of all shares held.",
+      "how": "A sale takes shares out at this average price, so the average stays as it is.",
+      "example": "Example: 10 shares bought at 10, then 10 at 20. After selling 10, the other 10 count with 15 each: a purchase value of 150."
+    },
+    "dividendYield": {
+      "name": "Dividend yield (cost)",
+      "what": "The dividends of the period before taxes, as a share of the purchase value of the shares you still hold.",
+      "how": "Over several years the dividends add up. For the yield of one year, open a security: its details also show the average per year and the yield on the market value.",
+      "example": "Example: dividends of 40 on a purchase value of 1,000 make 4%."
+    },
+    "maxDrawdown": {
+      "what": "The largest loss from a high to a later low.",
+      "how": "It is measured on the TTWROR, so deposits and withdrawals do not count.",
+      "example": "Example: 100 rises to 120, falls to 90 and later rises to 150. The drawdown is 25%, from 120 to 90."
+    },
+    "currentDrawdown": {
+      "what": "How far the return is below its last high at the end of the period."
+    },
+    "longestDrawdown": {
+      "what": "The longest time it took to get back above a high."
+    },
+    "longestRecovery": {
+      "what": "The longest time from a low back above the high before it."
+    },
+    "volatility": {
+      "what": "How much the daily returns swing around their average. Higher means a bumpier ride.",
+      "how": "It is the standard deviation of the returns on trading days, scaled to the length of the period: the longer the period, the higher the figure. Only the figure p.a. is comparable between periods."
+    },
+    "semiVolatility": {
+      "what": "Like volatility, but only for the days below average.",
+      "how": "So it shows the swings downwards. Like volatility, it grows with the length of the period."
+    },
+    "sharpeRatio": {
+      "what": "How much return beyond a risk-free investment each unit of volatility earned. Higher is better.",
+      "how": "It is the IRR less the risk-free rate, divided by the volatility per year.",
+      "example": "Example: an IRR of 8%, a risk-free rate of 2% and a volatility of 12% make 0.5."
+    },
+    "highestValue": {
+      "what": "The highest total value in the period, deposits included."
+    },
+    "belowHighestValue": {
+      "what": "How far the total value at the end of the period is below its highest, withdrawals included."
+    },
+    "turnoverRate": {
+      "what": "How much of the portfolio was exchanged in the period. 100% means it was turned over once.",
+      "how": "The sum of purchases or the sum of sales, whichever is smaller, divided by the average total value.",
+      "example": "Example: 3,000 bought, 2,000 sold and an average value of 20,000 make 10%."
+    },
+    "averageHoldingPeriod": {
+      "name": "Average duration",
+      "what": "How long a trade lasts on average. Every trade shown counts the same, open ones up to today.",
+      "how": "If a trade has several purchases, its duration is the average per share; it then carries an “Ø”."
+    },
+    "averageTradeReturn": {
+      "name": "Ø per trade",
+      "what": "The average return of the trades shown. Every trade counts the same, however large it was.",
+      "how": "So it can be positive although you lost money in total.",
+      "example": "Example: +50% on 100 and −10% on 10,000 are +20% on average, but a loss of 950."
     }
   },
   "dashboards": {

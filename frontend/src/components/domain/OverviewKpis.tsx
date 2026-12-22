@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Banknote, Percent, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { OverviewResponse } from '@/api/types';
+import { FigureInfo } from '@/components/domain/FigureInfo';
 import { KpiCard } from '@/components/domain/KpiCard';
 import { LiveGapsSheet } from '@/components/domain/LiveGaps';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -11,6 +12,7 @@ import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useOverviewQuery } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
 import { dayChange } from '@/lib/dayChange';
+import { explainedBy, type FigureId } from '@/lib/figures';
 import { formatDate } from '@/lib/format';
 import { kpiFigure, type KpiFigure, type KpiMetric } from '@/lib/kpiMetrics';
 import { PERFORMANCE_PATH } from '@/lib/routes';
@@ -21,6 +23,9 @@ const PERIOD_KPIS: { metric: KpiMetric; labelKey: string; icon?: LucideIcon; to?
   { metric: 'irr', labelKey: 'overview.irr', icon: Percent },
   { metric: 'cashValue', labelKey: 'overview.cash', icon: Banknote },
 ];
+
+/** Below the total value, which itself needs no explanation. */
+const HERO_FIGURES: FigureId[] = ['dayChange', 'investedCapital'];
 
 /** Text of the line that can be tapped, with a finger-sized area around it. */
 const LINE_BUTTON =
@@ -85,7 +90,11 @@ export function OverviewKpis() {
       {/* Compact Centered Hero Total Value */}
       <div className="px-4 pt-4 pb-3 md:pt-5 md:pb-4 text-center border-b border-border">
         <div className="text-[11px] font-medium uppercase tracking-wider text-fg-muted">
-          {t('overview.totalValue')}
+          <span className="relative">
+            {t('overview.totalValue')}
+            {/* Beside the centred label, which stays where it is. */}
+            <FigureInfo figures={HERO_FIGURES} className="absolute left-full top-1/2 ml-1 -translate-y-1/2" />
+          </span>
         </div>
         {overviewInitialLoading ? (
           <div className="mt-1.5 flex flex-col items-center gap-1.5">
@@ -118,6 +127,7 @@ export function OverviewKpis() {
             icon={Icon && <Icon className="h-3.5 w-3.5" />}
             // The performance page has no day view.
             to={view.active ? undefined : to}
+            explains={explainedBy(metric)}
             loading={overviewInitialLoading || view.loading}
             className="py-2.5 px-3 md:rounded-none md:border-none"
           />
