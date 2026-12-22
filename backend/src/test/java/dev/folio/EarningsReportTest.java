@@ -150,9 +150,12 @@ class EarningsReportTest {
         assertEquals(90.0, report.totalTaxes(), CENT);
         assertEquals(280.0, report.netEarnings(), CENT);
 
-        // Quarters: 2024-Q1, 2024-Q2, 2025-Q1
-        assertEquals(List.of("2024-Q1", "2024-Q2", "2025-Q1"),
+        // Quarters without a payment are listed with zero, so a chart has an even time axis.
+        assertEquals(List.of("2024-Q1", "2024-Q2", "2024-Q3", "2024-Q4", "2025-Q1"),
             report.byQuarter().stream().map(QuarterlyEarnings::yearQuarter).toList());
+        assertEquals(0, report.byQuarter().get(2).paymentsCount());
+        assertEquals(0.0, report.byQuarter().get(2).net(), CENT);
+        assertEquals(13, report.byMonth().size());
         QuarterlyEarnings q1_2024 = report.byQuarter().get(0);
         assertEquals(150.0, q1_2024.dividends(), CENT);
         assertEquals(0.0, q1_2024.interest(), CENT);

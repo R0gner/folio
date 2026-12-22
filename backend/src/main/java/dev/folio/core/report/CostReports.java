@@ -13,6 +13,7 @@ import dev.folio.core.model.CoreModels.QuarterlyCost;
 import dev.folio.core.model.CoreModels.SecurityCost;
 import dev.folio.core.model.CoreModels.YearlyCost;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -93,7 +94,7 @@ public final class CostReports {
         Interval interval = scope.interval(from, to);
 
         BucketAcc grand = new BucketAcc(currency);
-        Map<MonthKey, BucketAcc> monthAgg = new TreeMap<>();
+        TreeMap<MonthKey, BucketAcc> monthAgg = new TreeMap<>();
         Map<QuarterKey, BucketAcc> quarterAgg = new TreeMap<>();
         Map<Integer, BucketAcc> yearAgg = new TreeMap<>();
         BucketAcc[] monthOfYearTotals = new BucketAcc[12];
@@ -158,6 +159,16 @@ public final class CostReports {
                         rawPortfolio.getUUID(), "PORTFOLIO", rawPortfolio.getName(),
                         grand, monthAgg, quarterAgg, yearAgg, monthOfYearTotals, secAgg, ownerAgg);
                 }
+            }
+        }
+
+        // Periods without a booking between the first and the last one count as zero: a chart needs an even time axis.
+        if (!monthAgg.isEmpty()) {
+            YearMonth last = YearMonth.of(monthAgg.lastKey().year(), monthAgg.lastKey().month());
+            for (YearMonth m = YearMonth.of(monthAgg.firstKey().year(), monthAgg.firstKey().month()); m.isBefore(last); m = m.plusMonths(1)) {
+                monthAgg.computeIfAbsent(new MonthKey(m.getYear(), m.getMonthValue()), k -> new BucketAcc(currency));
+                quarterAgg.computeIfAbsent(new QuarterKey(m.getYear(), (m.getMonthValue() - 1) / 3 + 1), k -> new BucketAcc(currency));
+                yearAgg.computeIfAbsent(m.getYear(), k -> new BucketAcc(currency));
             }
         }
 

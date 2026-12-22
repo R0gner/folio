@@ -172,7 +172,10 @@ class ReportConsistencyTest {
 
         DividendsReport earned = adapter.computeDividends("t", client, "all", start, end, "EUR");
         assertEquals(earnings, earned.totalDividends() + earned.totalInterest(), 0.001);
-        assertEquals(List.of("2025-01", "2025-12"), earned.byMonth().stream().map(MonthlyEarnings::yearMonth).toList());
+        // Bookings in January and December only; the months between count as zero.
+        assertEquals(12, earned.byMonth().size());
+        assertEquals(List.of("2025-01", "2025-12"),
+            earned.byMonth().stream().filter(m -> m.paymentsCount() > 0).map(MonthlyEarnings::yearMonth).toList());
         assertEquals(List.of(2025), earned.byYear().stream().map(YearlyEarnings::year).toList());
         CostReport feeReport = adapter.computeFees("t", client, "all", start, end, "EUR");
         assertEquals(fees, feeReport.netTotal(), 0.001);
