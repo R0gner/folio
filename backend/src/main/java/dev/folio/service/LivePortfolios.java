@@ -268,7 +268,7 @@ public final class LivePortfolios {
     private static Progress ready(Listed listed, FeedRequest<Quote> request,
                                   @Nullable FeedRequest<List<SecurityPrice>> closesRequest, Quote quote, List<SecurityPrice> closes) {
         return new Progress(listed, request, closesRequest, null, quote,
-            new LiveClient.Update(listed.uuid(), quote.price(), closes));
+            new LiveClient.Update(listed.uuid(), quote.price(), LiveQuoteSource.withCloseBefore(listed.security(), quote, closes)));
     }
 
     private static List<FeedRequest<?>> requests(Progress p) {

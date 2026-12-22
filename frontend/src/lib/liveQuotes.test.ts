@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mergeScopes } from './liveQuotes';
+import { hoursOfCourse, mergeScopes } from './liveQuotes';
 
 describe('mergeScopes', () => {
   it('asks for what every part of the page needs, once', () => {
@@ -12,5 +12,17 @@ describe('mergeScopes', () => {
 
   it('asks for nothing extra without parts', () => {
     expect(mergeScopes([])).toEqual({ securities: undefined, focus: undefined });
+  });
+});
+
+describe('hoursOfCourse', () => {
+  const hours = { opensAt: '2026-12-22T08:00:00Z', closesAt: '2026-12-22T16:30:00Z' };
+
+  it('leaves out the hours of today for the course of the day before', () => {
+    expect(hoursOfCourse(hours, '2026-12-21T16:30:00Z')).toEqual({ opensAt: null, closesAt: null });
+  });
+
+  it('keeps them from the first trade on', () => {
+    expect(hoursOfCourse(hours, '2026-12-22T08:00:00Z')).toEqual(hours);
   });
 });

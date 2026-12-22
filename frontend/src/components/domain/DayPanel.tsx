@@ -21,6 +21,7 @@ import {
   formatPriceAxis,
   formatTime,
 } from '@/lib/format';
+import { hoursOfCourse } from '@/lib/liveQuotes';
 
 const NAMES_SHOWN = 3;
 
@@ -132,8 +133,7 @@ export function SecurityDayCurve({
           points={points}
           baseline={d.previousClose ?? d.bars[0].price}
           baselineLabel={d.previousClose === null ? '' : t('day.previousClose')}
-          opensAt={d.opensAt}
-          closesAt={d.closesAt}
+          {...hoursOfCourse(d, d.bars[d.bars.length - 1].time)}
           formatAxis={formatAxis}
           onScrub={onScrub}
           ariaLabel={`${name} ${t('instrument.priceHistory')}`}

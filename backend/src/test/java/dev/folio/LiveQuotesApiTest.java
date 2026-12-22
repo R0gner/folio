@@ -73,6 +73,8 @@ class LiveQuotesApiTest {
         final long dayStart = TODAY.atStartOfDay(ZoneId.systemDefault()).toEpochSecond();
         volatile long quotedAt = now;
         volatile long closesAt = now + 7200;
+        /** Close of the day before as the quote itself states it. */
+        volatile Double previousClose;
         volatile boolean closesBroken;
         volatile boolean limited;
 
@@ -85,6 +87,7 @@ class LiveQuotesApiTest {
             if (price == null) throw new WebAccessException("gone", 404, List.of(), "");
             List<Double> range = ranges.getOrDefault(security.getTickerSymbol(), List.of(price));
             String low = range.size() > 1 ? "\"regularMarketDayLow\":" + range.get(1) + "," : "";
+            if (previousClose != null) low += "\"previousClose\":" + previousClose + ",";
             return """
                 {"chart":{"result":[{"meta":{%s"currency":"EUR","exchangeTimezoneName":"%s","regularMarketTime":%d,\
                 "regularMarketPrice":%s,"regularMarketDayHigh":%s,"regularMarketVolume":5,"currentTradingPeriod":{"regular":{"start":%d,"end":%d}}},\
@@ -224,6 +227,24 @@ class LiveQuotesApiTest {
             assertEquals(40, after.get("dayChange").asDouble(), 1e-9);
             assertTrue(after.get("version").asLong() > live.get("version").asLong());
             assertEquals(requests, yahoo.requests.get());
+        }
+    }
+
+    /** Yahoo's daily prices have a gap for yesterday until late in the morning, its quote knows that close. */
+    @Test
+    void theQuoteFillsInTheCloseItsFeedDoesNotHaveYet() throws Exception {
+        LocalDate thursday = TODAY.minusDays(4);
+        // Prices at a weekend make every day a trading day, whenever this runs.
+        SecurityPrice[] known = java.util.stream.IntStream.rangeClosed(4, 12).mapToObj(d -> price(TODAY.minusDays(d), 90)).toArray(SecurityPrice[]::new);
+        Security share = held("UP", known);
+        yahoo.prices.put("UP", 104.0);
+        yahoo.closes.put("UP", List.of(price(thursday.plusDays(2), 95)));
+        yahoo.previousClose = 100.0;
+        try (TestApp app = start()) {
+            JsonNode live = settled(app, "");
+            assertEquals(40, live.get("dayChange").asDouble(), 1e-9, "against 100, not the 95 of the day before that");
+            assertEquals(0.04, of(live, "quotes", share).get("changePct").asDouble(), 1e-8);
+            assertEquals(100, app.get(API + "/live/securities/" + share.getUUID()).get("previousClose").asDouble(), 1e-9);
         }
     }
 

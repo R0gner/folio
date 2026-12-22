@@ -7,12 +7,14 @@ import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import name.abuchen.portfolio.model.LatestSecurityPrice;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.SecurityPrice;
@@ -166,7 +168,7 @@ public final class LiveQuoteSource {
         LatestSecurityPrice price = feed.getLatestQuote(asked).orElse(null);
         if (price == null || price.getValue() <= 0) return null;
         if (TwelveDataQuoteFeed.ID.equals(feed.getId())) price = datedToTradingDay(asked, price);
-        return new Quote(feed.getId(), price, null, ALWAYS_OPEN.contains(feed.getId()) ? clock.instant() : null, null, null, List.of());
+        return new Quote(feed.getId(), price, null, ALWAYS_OPEN.contains(feed.getId()) ? clock.instant() : null, null, null, null, List.of());
     }
 
     /** Twelve Data dates every price today; at the weekend that is Friday's. */
@@ -186,14 +188,32 @@ public final class LiveQuoteSource {
      * after a holiday looks like that too; the closing prices are then asked for once in vain.
      */
     public static boolean lacksCloseBefore(Security security, LocalDate quoteDay) {
-        LocalDate expected = quoteDay.minusDays(1);
-        if (!tradesOnWeekends(security)) expected = lastWeekday(expected);
+        LocalDate expected = tradingDayBefore(security, quoteDay);
         List<SecurityPrice> prices = security.getPrices();
         for (int i = prices.size() - 1; i >= 0; i--) {
             LocalDate day = prices.get(i).getDate();
             if (day.isBefore(quoteDay)) return day.isBefore(expected);
         }
         return true;
+    }
+
+    /**
+     * {@code closes}, and the one before the quote as the quote's own source states it if it is still missing: a feed
+     * can have today's quote long before yesterday's close.
+     */
+    public static List<SecurityPrice> withCloseBefore(Security security, Quote quote, List<SecurityPrice> closes) {
+        if (quote.previousClose() == null) return closes;
+        LocalDate quoteDay = quote.price().getDate();
+        LocalDate day = tradingDayBefore(security, quoteDay);
+        SecurityPrice newest = Stream.concat(security.getPrices().stream(), closes.stream())
+            .filter(p -> p.getDate().isBefore(quoteDay)).max(Comparator.comparing(SecurityPrice::getDate)).orElse(null);
+        // The same price as the last known one: that day was a holiday, or nothing changed.
+        if (newest != null && (!newest.getDate().isBefore(day) || newest.getValue() == quote.previousClose())) return closes;
+        return Stream.concat(closes.stream(), Stream.of(new SecurityPrice(day, quote.previousClose()))).toList();
+    }
+
+    private static LocalDate tradingDayBefore(Security security, LocalDate day) {
+        return tradesOnWeekends(security) ? day.minusDays(1) : lastWeekday(day.minusDays(1));
     }
 
     private static boolean tradesOnWeekends(Security security) {
