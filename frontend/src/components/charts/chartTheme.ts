@@ -14,6 +14,10 @@ export const CHART_PALETTE = [
   '#84cc16', // lime
 ];
 
+/** Colour of a year in a comparison of years, 0 = the newest one; without the hues that look alike as thin lines. */
+const YEAR_COLORS = [0, 1, 3, 4, 6].map((i) => CHART_PALETTE[i]);
+export const comparedYearColor = (index: number): string => YEAR_COLORS[index % YEAR_COLORS.length];
+
 const CHART_POSITIVE = '#22c55e';
 const CHART_NEGATIVE = '#ef4444';
 

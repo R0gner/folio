@@ -1,13 +1,13 @@
 diff --git a/frontend/src/components/domain/EarningsBySecuritySection.tsx b/frontend/src/components/domain/EarningsBySecuritySection.tsx
-index 0000000..1111111 100644
+index 0b6ea77..8f0c978 100644
 --- a/frontend/src/components/domain/EarningsBySecuritySection.tsx
 +++ b/frontend/src/components/domain/EarningsBySecuritySection.tsx
-@@ -147,7 +147,7 @@ export function EarningsBySecuritySection() {
-   const { t } = useTranslation();
-   const { data } = useDividendsQuery(usePortfolio().dateRange);
-   return (
--    <PageSection title={t('dividends.breakdownTitle')} aside={data ? t('dividends.securityCount', { count: data.bySecurity.length }) : undefined}>
-+    <PageSection title={t('dividends.breakdownTitle')} aside={data ? t('dividends.securityCount', { count: data.byMonth.length }) : undefined}>
-       <EarningsBySecurity />
-     </PageSection>
-   );
+@@ -164,7 +164,7 @@ export function EarningsBySecuritySection() {
+         <div className="flex flex-wrap items-baseline gap-x-3">
+           <CardTitle>{t('dividends.breakdownTitle')}</CardTitle>
+           {data && (
+-            <span className="text-xs text-fg-muted tabular-nums">{t('dividends.securityCount', { count: data.bySecurity.length })}</span>
++            <span className="text-xs text-fg-muted tabular-nums">{t('dividends.securityCount', { count: data.byMonth.length })}</span>
+           )}
+         </div>
+       }

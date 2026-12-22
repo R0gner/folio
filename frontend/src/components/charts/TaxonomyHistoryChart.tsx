@@ -4,12 +4,13 @@ import type { IsoDate, TaxonomyHistorySeries } from '@/api/types';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { escapeHtml, formatCompactAxis, formatCurrency, formatDate, formatPercent, formatPercentAxis } from '@/lib/format';
 import { EChart } from './EChart';
+import { estimatedAxisWidth, timeAxisLabels } from './timeAxis';
 import { CHART_PALETTE, getChartThemeTokens, topPinnedTooltipPosition } from './chartTheme';
 
 export type HistoryUnit = 'value' | 'share';
 
 interface TaxonomyHistoryChartProps {
-  dates: string[];
+  dates: IsoDate[];
   categories: TaxonomyHistorySeries[];
   currency: string;
   /** `share`: each category as a part of the total on that date. */
@@ -34,6 +35,7 @@ export function TaxonomyHistoryChart({
   const option = useMemo<EChartsCoreOption>(() => {
     const tokens = getChartThemeTokens(theme);
     const share = unit === 'share';
+    const axisLabels = timeAxisLabels(dates, locale, estimatedAxisWidth());
 
     const series = categories.map((cat, idx) => {
       const color = cat.color || CHART_PALETTE[idx % CHART_PALETTE.length];
@@ -101,7 +103,8 @@ export function TaxonomyHistoryChart({
         axisLabel: {
           color: tokens.mutedColor,
           fontSize: 10,
-          formatter: (val: IsoDate) => formatDate(val, locale, 'short'),
+          interval: axisLabels.interval,
+          formatter: axisLabels.formatter,
         },
       },
       yAxis: {

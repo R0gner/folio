@@ -2914,9 +2914,9 @@ features:
   weight: 3
   pp_since: vor 2021
   view:
-    status: partial
+    status: done
     since: 0.4.0
-    note: Monats-, Quartals- und Jahresbalken; keine kumulierte Linie, kein Jahresvergleich
+    note: Monats-, Quartals- und Jahresbalken; Vergleich von bis zu fünf Jahren als kumulierte Linien
     history:
     - v: 0.1.0
       status: partial
@@ -2926,7 +2926,7 @@ features:
   api:
     status: done
     since: 0.4.0
-    note: byMonth, byQuarter und byYear mit Anzahl
+    note: byMonth, byQuarter und byYear mit Anzahl; kumulierte Summe je Jahr
     history:
     - v: 0.1.0
       status: partial
@@ -2942,16 +2942,22 @@ features:
   weight: 2
   pp_since: vor 2021
   view:
-    status: partial
-    since: 0.1.0
-    note: nur Summen je Wertpapier
+    status: done
+    since: 0.4.0
+    note: Wertpapier × Jahr oder × Monate eines Jahres mit Zinsen und Summe; ohne Quartale und Durchschnitt
+    history:
+    - v: 0.1.0
+      status: partial
   edit:
     status: n/a
     since: null
   api:
-    status: partial
-    since: 0.1.0
-    note: bySecurity nur Summen; Matrix nur aus payments ableitbar
+    status: done
+    since: 0.4.0
+    note: bySecurity mit Jahres- und Monatswerten
+    history:
+    - v: 0.1.0
+      status: partial
   sources:
   - 'handbuch: en/reference/view/reports/performance/payments.md'
   - 'client: PaymentsPerMonthMatrixTab'

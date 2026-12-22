@@ -667,7 +667,9 @@ public final class CoreModels {
         List<EarningsCalendarCell> months,
         double gross,
         double net,
-        int paymentsCount
+        int paymentsCount,
+        @Doc("Gross earnings from January to the end of each month (12 values); null for months after `to`.")
+        List<@Nullable Double> cumulative
     ) {}
 
     public record EarningsCalendarCell(
@@ -686,7 +688,14 @@ public final class CoreModels {
         @Nullable String isin,
         double totalAmount,
         int paymentsCount,
-        @Nullable LocalDate lastPaymentDate
+        @Nullable LocalDate lastPaymentDate,
+        @Doc("Years with a payment, newest first.") List<SecurityEarningsYear> years
+    ) {}
+
+    public record SecurityEarningsYear(
+        int year,
+        double gross,
+        @Doc("Gross amount per month (12 values); null without a payment.") List<@Nullable Double> months
     ) {}
 
     public record AccountEarnings(

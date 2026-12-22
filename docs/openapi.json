@@ -8184,6 +8184,16 @@
           "paymentsCount" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "cumulative" : {
+            "type" : "array",
+            "items" : {
+              "type" : [
+                "number",
+                "null"
+              ]
+            },
+            "description" : "Gross earnings from January to the end of each month (12 values); null for months after `to`."
           }
         },
         "required" : [
@@ -8191,7 +8201,8 @@
           "months",
           "gross",
           "net",
-          "paymentsCount"
+          "paymentsCount",
+          "cumulative"
         ]
       },
       "EntityValues" : {
@@ -12442,6 +12453,13 @@
               "null"
             ],
             "format" : "date"
+          },
+          "years" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SecurityEarningsYear"
+            },
+            "description" : "Years with a payment, newest first."
           }
         },
         "required" : [
@@ -12450,7 +12468,35 @@
           "isin",
           "totalAmount",
           "paymentsCount",
-          "lastPaymentDate"
+          "lastPaymentDate",
+          "years"
+        ]
+      },
+      "SecurityEarningsYear" : {
+        "type" : "object",
+        "properties" : {
+          "year" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "gross" : {
+            "type" : "number"
+          },
+          "months" : {
+            "type" : "array",
+            "items" : {
+              "type" : [
+                "number",
+                "null"
+              ]
+            },
+            "description" : "Gross amount per month (12 values); null without a payment."
+          }
+        },
+        "required" : [
+          "year",
+          "gross",
+          "months"
         ]
       },
       "SecurityEventInfo" : {

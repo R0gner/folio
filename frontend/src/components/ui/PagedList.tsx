@@ -44,6 +44,8 @@ export type PagedListProps<T> = RowBehaviour<T> & {
   getRowKey: (row: T) => string;
   /** Mobile card (< md). Omit to show the table on every width (narrow tables only). */
   renderMobileRow?: (row: T) => MobileRow;
+  /** Fixes the layout instead of the switch at md: `cards` for a matrix with more columns than the screen has room for. */
+  layout?: 'table' | 'cards';
   /**
    * Rows that head a group of the rows below them (subtotals of a category): tinted, a button that folds the group.
    * `isOpen` is undefined for every other row. Without `onToggle` the groups stay open.
@@ -99,6 +101,7 @@ export function PagedList<T>(props: PagedListProps<T>) {
     columns,
     getRowKey,
     renderMobileRow,
+    layout = fromTablet ? 'table' : 'cards',
     groups,
     sort,
     getRowClassName,
@@ -144,7 +147,7 @@ export function PagedList<T>(props: PagedListProps<T>) {
 
   return (
     <div className={className}>
-      {(fromTablet || !renderMobileRow) && (
+      {(layout === 'table' || !renderMobileRow) && (
         <DataTable
           data={shown as T[]}
           columns={removable ? [...columns, removeColumn(removable)] : columns}
@@ -165,7 +168,7 @@ export function PagedList<T>(props: PagedListProps<T>) {
         />
       )}
 
-      {!fromTablet && renderMobileRow && (
+      {layout === 'cards' && renderMobileRow && (
         // No `md:hidden`: the media query renders one layout, and hiding the cards by CSS first left a
         // frame with neither layout on a resize to desktop, which collapsed the page and lost the scroll.
         <ul className={cn('divide-y divide-border', borderedTop && 'border-t border-border')}>
