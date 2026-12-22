@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
@@ -76,6 +77,7 @@ class LiveQuotesApiTest {
         /** Close of the day before as the quote itself states it. */
         volatile Double previousClose;
         volatile boolean closesBroken;
+        volatile CountDownLatch closesLoading = new CountDownLatch(0);
         volatile boolean limited;
 
         @Override
@@ -98,6 +100,11 @@ class LiveQuotesApiTest {
         @Override
         public QuoteFeedData getHistoricalQuotes(Security security, boolean collectRawResponse) {
             requests.incrementAndGet();
+            try {
+                closesLoading.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
             QuoteFeedData data = new QuoteFeedData();
             if (closesBroken) data.addError(new IOException("broken"));
             closes.getOrDefault(security.getTickerSymbol(), List.of())
@@ -259,6 +266,30 @@ class LiveQuotesApiTest {
             assertEquals("closes-missing", of(live, "gaps", share).get("reason").asText());
             assertEquals(0, live.get("quotes").size());
             assertEquals(900, live.get("totalValue").asDouble(), 1e-9);
+        }
+    }
+
+    /** Updating the closing prices asks for the missing day again; until then the change must not span two days. */
+    @Test
+    void aQuoteThatStatesTheCloseBeforeItDoesNotWaitForTheClosingPrices() throws Exception {
+        held("UP", price(TODAY.minusDays(12), 90));
+        yahoo.prices.put("UP", 104.0);
+        yahoo.previousClose = 100.0;
+        yahoo.closesLoading = new CountDownLatch(1);
+        try (TestApp app = start()) {
+            JsonNode[] live = new JsonNode[1];
+            assertTrue(Poll.until(() -> {
+                try {
+                    live[0] = app.get(API + "/live");
+                } catch (Exception e) {
+                    throw new AssertionError(e);
+                }
+                return live[0].get("quotes").size() == 1;
+            }, Duration.ofSeconds(20)));
+            assertEquals("refreshing", live[0].get("status").asText());
+            assertEquals(0.04, live[0].get("quotes").get(0).get("changePct").asDouble(), 1e-8);
+        } finally {
+            yahoo.closesLoading.countDown();
         }
     }
 
