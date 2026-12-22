@@ -16,7 +16,7 @@
     "accounts": "Accounts & Depots",
     "trades": "Trades",
     "performance": "Performance",
-    "dividends": "Dividends",
+    "dividends": "Income & costs",
     "taxonomies": "Allocation",
     "transactions": "Transactions",
     "activity": "Log",
@@ -309,7 +309,7 @@
     "noTransactions": "No transactions recorded for this security."
   },
   "dividends": {
-    "title": "Dividends & Earnings",
+    "title": "Income & costs",
     "totalDividends": "Total Dividends",
     "totalTaxes": "Taxes Paid",
     "netDividends": "Net Earnings",
@@ -368,9 +368,7 @@
     "accountOrDepot": "Account / Depot",
     "accountBreakdownTitle": "Breakdown by Account & Depot",
     "entriesSummary_one": "{{count}} booking",
-    "entriesSummary_other": "{{count}} bookings",
-    "accountCount_one": "{{count}} account",
-    "accountCount_other": "{{count}} accounts"
+    "entriesSummary_other": "{{count}} bookings"
   },
   "taxonomies": {
     "title": "Allocation",

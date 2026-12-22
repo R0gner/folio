@@ -10,6 +10,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useCostsQuery } from '@/hooks/useQueries';
 import { FROM_WIDE } from '@/lib/breakpoints';
+import { shouldUseWholeCalendarAmounts } from '@/lib/calendarFormat';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatShortMonth } from '@/lib/format';
 
@@ -70,6 +71,16 @@ export function CostCalendarSection({ kind }: { kind: 'fees' | 'taxes' }) {
     return list;
   }, [data?.calendar, t]);
 
+  const useWhole = useMemo(() => {
+    const calendar = data?.calendar;
+    if (!calendar) return false;
+    return shouldUseWholeCalendarAmounts([
+      calendar.grandNet,
+      ...calendar.monthTotals.map((c) => c.net),
+      ...calendar.years.flatMap((y) => [y.net, ...y.months.map((c) => c.net)]),
+    ]);
+  }, [data?.calendar]);
+
   const columns = useMemo<DataTableColumn<CostCalendarTableRow>[]>(() => {
     const monthCols: DataTableColumn<CostCalendarTableRow>[] = MONTHS.map((m, idx) => ({
       id: `m-${m}`,
@@ -82,13 +93,19 @@ export function CostCalendarSection({ kind }: { kind: 'fees' | 'taxes' }) {
         if (!cell || cell.count === 0) {
           return <span className="text-fg-subtle">—</span>;
         }
-        const whole = formatCurrency(cell.net, activeCurrency, locale, { whole: true });
         const exact = formatCurrency(cell.net, activeCurrency, locale);
+        const display = useWhole ? formatCurrency(cell.net, activeCurrency, locale, { whole: true }) : exact;
         return (
           <div title={exact}>
             <div className={cn(row.isTotal ? 'font-semibold' : 'font-medium', costTone(cell.net))}>
-              <span aria-hidden="true">{whole}</span>
-              <span className="sr-only">{exact}</span>
+              {useWhole ? (
+                <>
+                  <span aria-hidden="true">{display}</span>
+                  <span className="sr-only">{exact}</span>
+                </>
+              ) : (
+                exact
+              )}
             </div>
             <div className="text-[10px] xl:text-[11px] text-fg-muted">
               {t('dividends.countShort', { count: cell.count })}
@@ -115,15 +132,18 @@ export function CostCalendarSection({ kind }: { kind: 'fees' | 'taxes' }) {
         cellClassName: 'whitespace-nowrap tabular-nums font-semibold text-[11px] xl:text-xs tracking-tight xl:tracking-normal',
         cell: (row) => {
           const exact = formatCurrency(row.net, activeCurrency, locale);
-          const display = wide ? exact : formatCurrency(row.net, activeCurrency, locale, { whole: true });
+          const roundTotal = useWhole && !wide;
+          const display = roundTotal ? formatCurrency(row.net, activeCurrency, locale, { whole: true }) : exact;
           return (
             <div title={exact}>
               <div className={costTone(row.net)}>
-                {wide ? exact : (
+                {roundTotal ? (
                   <>
                     <span aria-hidden="true">{display}</span>
                     <span className="sr-only">{exact}</span>
                   </>
+                ) : (
+                  exact
                 )}
               </div>
               <div className="text-[10px] xl:text-[11px] font-normal text-fg-muted">
@@ -134,7 +154,7 @@ export function CostCalendarSection({ kind }: { kind: 'fees' | 'taxes' }) {
         },
       },
     ];
-  }, [activeCurrency, locale, t, wide]);
+  }, [activeCurrency, locale, t, wide, useWhole]);
 
   const renderMobileRow = (row: CostCalendarTableRow) => {
     const open = isRowOpen(row.id);

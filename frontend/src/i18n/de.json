@@ -16,7 +16,7 @@
     "accounts": "Konten & Depots",
     "trades": "Trades",
     "performance": "Performance",
-    "dividends": "Dividenden",
+    "dividends": "Erträge & Kosten",
     "taxonomies": "Allokation",
     "transactions": "Buchungen",
     "activity": "Protokoll",
@@ -309,7 +309,7 @@
     "noTransactions": "Keine Buchungen für dieses Wertpapier vorhanden."
   },
   "dividends": {
-    "title": "Dividenden & Erträge",
+    "title": "Erträge & Kosten",
     "totalDividends": "Dividenden gesamt",
     "totalTaxes": "Gezahlte Steuern",
     "netDividends": "Nettoerträge",
@@ -368,9 +368,7 @@
     "accountOrDepot": "Konto / Depot",
     "accountBreakdownTitle": "Aufschlüsselung nach Konto & Depot",
     "entriesSummary_one": "{{count}} Buchung",
-    "entriesSummary_other": "{{count}} Buchungen",
-    "accountCount_one": "{{count}} Konto",
-    "accountCount_other": "{{count}} Konten"
+    "entriesSummary_other": "{{count}} Buchungen"
   },
   "taxonomies": {
     "title": "Allokation",

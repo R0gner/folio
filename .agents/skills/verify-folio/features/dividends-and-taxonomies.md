@@ -16,7 +16,7 @@ Dividends displays three page tabs (`Earnings`, `Fees`, `Taxes`, selected via `?
 
 ## How to get to it (user POV)
 
-- Choose `Dividends` (`/dividends`) or `Allocation` (`/taxonomies`) in the desktop sidebar (group `Analysis`) or the mobile navigation. `/dividends/:uuid` redirects to the security's Dividends tab.
+- Choose `Income & costs` (`/dividends`) or `Allocation` (`/taxonomies`) in the desktop sidebar (group `Analysis`) or the mobile navigation. `/dividends/:uuid` redirects to the security's Dividends tab.
 - Write mode: the header `Actions` (⋯) menu holds `New dividend` on Dividends (opens a new `DIVIDENDS` booking) and `Edit classification` / `New classification` on Allocation; none of them in read-only mode.
 - API: `GET /api/v1/files/{id}/dividends`, `GET /api/v1/files/{id}/fees`, `GET /api/v1/files/{id}/taxes` (`filter`, `from`, `to`, `currency`), `GET /api/v1/files/{id}/taxonomies` (`filter`, `asOf` or its alias `to`, `currency`) and `GET /api/v1/files/{id}/taxonomies/{taxonomyId}/history` (`filter`, `from`, `to`, `currency`).
 
@@ -27,13 +27,13 @@ Preconditions:
 - Folio is launched via `control-folio launch` and `control-folio doctor` reports `ok: true`.
 - Headless Chrome is running via `control-folio browser start`.
 
-- **Open Dividends (Desktop).** Run `$CTRL browser open /dividends --viewport 1440x900` and `$CTRL browser audit`. `heading` is `"Dividends & Earnings"`, `canvasCount` is `1`, `brokenCanvasCount` is `0`, `errors` is `[]`.
+- **Open Income & costs (Desktop).** Run `$CTRL browser open /dividends --viewport 1440x900` and `$CTRL browser audit`. `heading` is `"Income & costs"`, `canvasCount` is `1`, `brokenCanvasCount` is `0`, `errors` is `[]`.
 - **Switch Dividends to Quarterly and Annual.** Run `$CTRL browser click --role button --name "Quarterly"`, `$CTRL browser audit`, then `$CTRL browser click --role button --name "Annual"` and `$CTRL browser audit`. Chart re-renders with `brokenCanvasCount: 0` and `errors: []`.
 - **Open a breakdown row.** Run `$CTRL browser click --role link --name "NVIDIA Corp."` and `$CTRL browser audit`. URL is `/securities/22100879-5a9f-4873-a376-8383ed635627?tab=dividends`, `heading` is `"NVIDIA Corp."`.
 - **Open Taxonomies (Desktop).** Run `$CTRL browser open /taxonomies --viewport 1440x900` and `$CTRL browser audit`. `heading` is `"Allocation"`, `canvasCount` is `1`, `brokenCanvasCount` is `0`, `errors` is `[]`.
 - **Pick a taxonomy and switch charts.** Run `$CTRL browser select --name "Taxonomy" --option "Regionen"`, then click `"Over Time"`, `"Treemap"` and `"Donut"` (`--role button`), auditing after each. Every view renders with `canvasCount: 1`, `brokenCanvasCount: 0` and `errors: []`.
 - **Show the category tree.** Run `$CTRL browser click --role button --name "Categories"`. On Desktop the button gets `aria-pressed="true"` and localStorage `folio.taxonomies.tree` is `"true"`; at `375x812` the same button opens a bottom sheet (`[role=dialog]`) instead.
-- **Verify Mobile 375x812.** Open `/dividends` and `/taxonomies` with `--viewport 375x812` and run `$CTRL browser audit` on each. Both report `viewport.width: 375`, `heading` `"Dividends"` / `"Allocation"` (phones show the short nav title), `horizontalOverflow: false`, `canvasCount: 1`, `brokenCanvasCount: 0`, and `errors: []`.
+- **Verify Mobile 375x812.** Open `/dividends` and `/taxonomies` with `--viewport 375x812` and run `$CTRL browser audit` on each. Both report `viewport.width: 375`, `heading` `"Income & costs"` / `"Allocation"`, `horizontalOverflow: false`, `canvasCount: 1`, `brokenCanvasCount: 0`, and `errors: []`.
 - **Verify API backing.** Run `$CTRL api GET /api/v1/files/sample/dividends` (HTTP `200`, `totalDividends: 882.59`, `totalTaxes: 220.61`, `netEarnings: 661.98`, `49` months, `6` years) and `$CTRL api GET /api/v1/files/sample/taxonomies` (HTTP `200`, `5` taxonomies).
 - **Proof.** Capture `$CTRL browser screenshot --path "$EVIDENCE_DIR/dividends.png"` and `$CTRL browser screenshot --path "$EVIDENCE_DIR/taxonomies.png"`.
 

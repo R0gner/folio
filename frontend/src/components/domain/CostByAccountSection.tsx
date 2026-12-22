@@ -133,11 +133,10 @@ export function CostByAccountSection({ kind }: { kind: 'fees' | 'taxes' }) {
     ),
   });
 
-  const aside = data ? t('costs.accountCount', { count: data.byAccount.length }) : undefined;
   const emptyTitle = t(kind === 'fees' ? 'costs.feesEmpty' : 'costs.taxesEmpty');
 
   return (
-    <PageSection title={t('costs.accountBreakdownTitle')} aside={aside}>
+    <PageSection title={t('costs.accountBreakdownTitle')}>
       <ListHeader
         className="md:hidden border-t border-b-0 border-border"
         sticky={false}

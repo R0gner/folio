@@ -593,7 +593,7 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
         await at('/', 0);
         await page.getByRole('button', { name: 'Fullscreen chart' }).click({ timeout: 3000 });
         await at('/', 1);
-        await section('Dividends').evaluate((el) => {
+        await section('Income & costs').evaluate((el) => {
           el.click();
           el.click();
         });

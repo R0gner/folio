@@ -7,6 +7,7 @@ import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { monthStart } from '@/lib/dates';
 import { formatCompactAxis, formatCurrency, formatDate } from '@/lib/format';
 import { EChart } from './EChart';
+import { categoryBarXAxis } from './barAxis';
 import { getChartThemeTokens, topPinnedTooltipPosition } from './chartTheme';
 
 interface CostBarChartProps {
@@ -82,19 +83,7 @@ export function CostBarChart({
           </div>`;
         },
       },
-      xAxis: {
-        type: 'category',
-        data: labels,
-        axisLine: { show: false },
-        axisTick: { show: false },
-        axisLabel: {
-          color: tokens.mutedColor,
-          fontSize: 10,
-          hideOverlap: true,
-          alignMinLabel: 'left',
-          alignMaxLabel: 'right',
-        },
-      },
+      xAxis: categoryBarXAxis(labels, tokens),
       yAxis: {
         type: 'value',
         splitLine: { lineStyle: { color: tokens.borderColor, type: 'dashed' } },

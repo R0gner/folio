@@ -1,13 +1,13 @@
 diff --git a/frontend/src/i18n/de.json b/frontend/src/i18n/de.json
-index 7008293..c2a322b 100644
+index 0000000..1111111 100644
 --- a/frontend/src/i18n/de.json
 +++ b/frontend/src/i18n/de.json
-@@ -15,7 +15,7 @@
+@@ -16,7 +16,7 @@
      "accounts": "Konten & Depots",
      "trades": "Trades",
      "performance": "Performance",
--    "dividends": "Dividenden",
-+    "dividends": "Dividends",
+-    "dividends": "Erträge & Kosten",
++    "dividends": "Income & costs",
      "taxonomies": "Allokation",
      "transactions": "Buchungen",
      "activity": "Protokoll",
