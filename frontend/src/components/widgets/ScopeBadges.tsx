@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Badge } from '@/components/ui/Badge';
 import { useCategoryOptions } from '@/hooks/useCategoryOptions';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { useAccountsQuery } from '@/hooks/useQueries';
+import { useScopeOptions } from '@/hooks/useScopeOptions';
 import { parseFilter } from '@/lib/dashboards';
 import { periodCodeLabel, periodLabel } from '@/lib/reportingPeriods';
 import type { ReportingPeriod } from '@/api/types';
@@ -21,8 +21,7 @@ function CategoryBadge() {
 }
 
 function DepotBadge({ id }: { id: string }) {
-  const { data } = useAccountsQuery();
-  const name = [...(data?.portfolios ?? []), ...(data?.accounts ?? [])].find((o) => o.uuid === id)?.name;
+  const name = useScopeOptions().nameOf(id);
   return name ? <ScopeBadge text={name} /> : null;
 }
 

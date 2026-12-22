@@ -57,6 +57,7 @@ import type {
   ChangesResponse,
   InstrumentsResponse,
   WatchlistsResponse,
+  ClientFiltersResponse,
   ReportingPeriodsResponse,
 } from './types';
 import type {
@@ -829,6 +830,11 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify({ dashboards, expectedVersion } satisfies SaveDashboardsRequest),
     }),
+
+  getClientFilters: (fileId: string) =>
+    IS_DEMO_MODE
+      ? Promise.resolve<ClientFiltersResponse>({ fileId, filters: [] })
+      : request<ClientFiltersResponse>(`/files/${encodeURIComponent(fileId)}/client-filters`),
 
   getReportingPeriods: (fileId: string) =>
     IS_DEMO_MODE

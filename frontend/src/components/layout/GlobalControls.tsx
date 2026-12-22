@@ -1,13 +1,12 @@
 import { AlertTriangle, Check, LogOut, RefreshCw, Upload } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { CategoryFilter } from '@/components/domain/CategoryFilter';
+import { ScopeSelectItems } from '@/components/domain/ScopeSelectItems';
 import { Button } from '@/components/ui/Button';
 import {
   Select,
   SelectContent,
-  SelectGroup,
   SelectItem,
-  SelectLabel,
   SelectSeparator,
   SelectTrigger,
   SelectValue,
@@ -32,7 +31,7 @@ interface ControlLayoutProps {
 function FilterControls({ filters }: { filters: boolean }) {
   const { t } = useTranslation();
   const { files, selectedFileId, setSelectedFileId, depotFilter, setDepotFilter } = usePortfolio();
-  const { portfolios, accounts } = useScopeOptions();
+  const { groups, nameOf } = useScopeOptions();
   const unsaved = useHasUnsavedEdits();
 
   return (
@@ -61,37 +60,18 @@ function FilterControls({ filters }: { filters: boolean }) {
       {filters && (
       <>
       <Select value={depotFilter} onValueChange={setDepotFilter}>
-        <SelectTrigger size="sm" aria-label={t('controls.depotFilter')} className="max-w-28 lg:max-w-[200px]">
+        <SelectTrigger
+          size="sm"
+          aria-label={t('controls.depotFilter')}
+          title={depotFilter === 'all' ? undefined : (nameOf(depotFilter) ?? undefined)}
+          className="max-w-28 lg:max-w-[200px]"
+        >
           <SelectValue placeholder={t('controls.allDepots')} />
         </SelectTrigger>
         <SelectContent>
           <SelectItem value="all">{t('controls.allDepots')}</SelectItem>
-          {portfolios.length > 0 && (
-            <>
-              <SelectSeparator />
-              <SelectGroup>
-                <SelectLabel>{t('nav.holdings')}</SelectLabel>
-                {portfolios.map((o) => (
-                  <SelectItem key={o.value} value={o.value}>
-                    {o.label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </>
-          )}
-          {accounts.length > 0 && (
-            <>
-              <SelectSeparator />
-              <SelectGroup>
-                <SelectLabel>{t('overview.cash')}</SelectLabel>
-                {accounts.map((o) => (
-                  <SelectItem key={o.value} value={o.value}>
-                    {o.label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </>
-          )}
+          {groups.length > 0 && <SelectSeparator />}
+          <ScopeSelectItems groups={groups} />
         </SelectContent>
       </Select>
 

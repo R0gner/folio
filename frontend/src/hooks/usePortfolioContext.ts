@@ -45,8 +45,9 @@ export interface PortfolioContextValue {
   setSelectedFileId: (id: string) => void;
   /** Cleans persisted per-file browser state after deleting a file and switches active file if needed. */
   handleFileDeleted: (deletedFileId: string, remainingFiles: PortfolioFileSummary[]) => PortfolioFileSummary | null;
-  /** Request value of the global filter: depot/account and category, comma-separated, or `all`. */
+  /** Request value of the global filter: depots, accounts or a group and categories, comma-separated, or `all`. */
   filter: string;
+  /** The depot, account or grouped accounts of the filter; several ids are joined by commas. */
   depotFilter: string;
   setDepotFilter: (filter: string) => void;
   /** Categories the global filter narrows to, as `<taxonomyId>:<categoryId>` (OR within, AND across taxonomies). */

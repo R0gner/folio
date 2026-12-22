@@ -7,9 +7,10 @@ import { BottomSheet } from '@/components/ui/Dialog';
 import { useCategoryOptions } from '@/hooks/useCategoryOptions';
 import { useHasUnsavedEdits } from '@/hooks/useUnsavedEdits';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { useScopeOptions, type ScopeOption } from '@/hooks/useScopeOptions';
+import { useScopeOptions } from '@/hooks/useScopeOptions';
 import { cn } from '@/lib/cn';
 import type { TopBarScope } from '@/lib/routes';
+import type { ScopeOption } from '@/lib/scopeOptions';
 
 type Level = 'main' | 'file' | 'depot' | 'category';
 
@@ -45,9 +46,9 @@ function ChoiceList({
   if (options.length === 0) return null;
   return (
     <>
-      {heading && <li className="px-5 pt-4 pb-1 text-xs font-medium text-fg-muted">{heading}</li>}
+      {heading && <li role="presentation" className="px-5 pt-4 pb-1 text-xs font-medium text-fg-muted">{heading}</li>}
       {options.map((o) => (
-        <li key={o.value}>
+        <li key={o.value} role="presentation">
           <button
             type="button"
             role="radio"
@@ -82,7 +83,7 @@ export function MobileFilterSheet({ onOpen, scope = 'analysis' }: { onOpen?: () 
     categoryFilter,
     setCategoryFilter,
   } = usePortfolio();
-  const { portfolios, accounts } = useScopeOptions();
+  const { groups } = useScopeOptions();
   const categories = useCategoryOptions();
   const unsaved = useHasUnsavedEdits();
   const [open, setOpen] = useState(false);
@@ -97,7 +98,7 @@ export function MobileFilterSheet({ onOpen, scope = 'analysis' }: { onOpen?: () 
 
   const filtersActive = showPortfolioFilters && filter !== 'all';
   const allDepots: ScopeOption = { value: 'all', label: t('controls.allDepots') };
-  const depotLabel = [...portfolios, ...accounts].find((o) => o.value === depotFilter)?.label ?? allDepots.label;
+  const depotLabel = groups.flatMap((g) => g.options).find((o) => o.value === depotFilter)?.label ?? allDepots.label;
   const fileOptions = files.map((f) => ({ value: f.id, label: f.name }));
 
   const openSheet = (next: boolean) => {
@@ -147,8 +148,15 @@ export function MobileFilterSheet({ onOpen, scope = 'analysis' }: { onOpen?: () 
       body = (
         <>
           <ChoiceList options={[allDepots]} value={choice} onChange={setChoice} />
-          <ChoiceList options={portfolios} value={choice} onChange={setChoice} heading={t('nav.holdings')} />
-          <ChoiceList options={accounts} value={choice} onChange={setChoice} heading={t('overview.cash')} />
+          {groups.map((g) => (
+            <ChoiceList
+              key={g.id}
+              options={g.options}
+              value={choice}
+              onChange={setChoice}
+              heading={t(`controls.scopeGroups.${g.id}`)}
+            />
+          ))}
         </>
       );
       break;

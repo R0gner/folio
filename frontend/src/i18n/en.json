@@ -38,6 +38,11 @@
     "allDepots": "All Accounts & Depots",
     "portfolioFile": "Portfolio file",
     "depotFilter": "Accounts & depots",
+    "scopeGroups": {
+      "depots": "Depots",
+      "grouped": "Grouped accounts",
+      "accounts": "Accounts"
+    },
     "currency": "Reporting currency",
     "language": "Language",
     "theme": "Theme",
@@ -507,6 +512,7 @@
   "transactions": {
     "title": "Transactions",
     "searchPlaceholder": "Search security, account, or note…",
+    "fullAmounts": "Transactions show their full amount, even though the group counts only a share.",
     "allTypes": "All Types",
     "date": "Date",
     "type": "Type",

@@ -98,6 +98,7 @@ export type {
   SecuritySearchReport,
   FeedTestInput,
   FeedTestResult,
+  ClientFiltersReport as ClientFiltersResponse,
   ReportingPeriodsReport as ReportingPeriodsResponse,
   RestoreResult as RestoreBackupResponse,
   SecurityCost,

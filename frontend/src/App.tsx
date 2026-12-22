@@ -54,12 +54,13 @@ import { DataTransactionsPage } from '@/pages/maintenance/DataTransactionsPage';
 import { PERFORMANCE_PATH, securityPath, settingsPath } from '@/lib/routes';
 
 const queryClient: QueryClient = new QueryClient({
-  // A rejected read (400) usually means the global filter names an account or depot that was deleted
-  // elsewhere: refresh the list so useStaleScopeReset can fall back to "All".
+  // A rejected read (400) usually means the global filter names an account, depot or group that was deleted
+  // elsewhere: refresh the lists so useStaleScopeReset can fall back to "All".
   queryCache: new QueryCache({
     onError: (error, query) => {
-      if (error instanceof ApiError && error.status === 400 && query.queryKey[0] !== 'accounts') {
+      if (error instanceof ApiError && error.status === 400 && !['accounts', 'client-filters'].includes(String(query.queryKey[0]))) {
         void queryClient.invalidateQueries({ queryKey: ['accounts'] });
+        void queryClient.invalidateQueries({ queryKey: ['client-filters'] });
       }
     },
   }),

@@ -3461,9 +3461,12 @@ features:
   weight: 2
   pp_since: vor 2021
   view:
-    status: partial
-    since: 0.1.0
-    note: max. ein Depot oder ein Konto, keine Kombinationen
+    status: done
+    since: 0.3.4
+    history:
+    - v: 0.1.0
+      status: partial
+    note: Depot, Depot + Referenzkonto, Konto; andere Kombinationen als gruppierte Konten, wie in PP
   edit:
     status: n/a
     since: null
@@ -3487,9 +3490,8 @@ features:
   weight: 2
   pp_since: vor 2021
   view:
-    status: open
-    since: null
-    note: in der API lesbar, Auswahl in der Oberfläche folgt
+    status: done
+    since: 0.3.4
   edit:
     status: open
     since: null
