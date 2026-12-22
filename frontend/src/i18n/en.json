@@ -374,6 +374,7 @@
     "new": "New dashboard",
     "edit": "Edit dashboard",
     "name": "Name",
+    "deletedElsewhere": "This dashboard has been deleted in the meantime. Saving creates it again with your changes.",
     "nameRequired": "A dashboard needs a name.",
     "none": "No dashboards yet",
     "noneHint": "Put the figures and charts you look at most on a page of your own. It gets its own entry in the navigation.",
@@ -1516,7 +1517,6 @@
     }
   },
   "priceChange": {
-    "day": "1D",
     "since": "vs. {{date}}"
   },
   "list": {

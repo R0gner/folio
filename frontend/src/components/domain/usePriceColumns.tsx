@@ -36,6 +36,21 @@ export function usePriceColumns<T>(figuresOf: (row: T) => SecurityPriceFigures |
       const range = figuresOf(row)?.allTimeRange;
       return range ? percent(range.fromHigh) : null;
     };
+    const price = (row: T) => {
+      const f = figuresOf(row);
+      return (
+        f && (
+          <>
+            <div className="text-fg">{formatPrice(f.latestPrice, f.currency, locale)}</div>
+            {f.latestPriceDate && (
+              <div className="text-[11px] font-normal text-fg-subtle">
+                {quoteTimeOf(f.uuid, f.latestPriceDate) ?? formatDate(f.latestPriceDate, locale)}
+              </div>
+            )}
+          </>
+        )
+      );
+    };
     return [
       {
         id: 'price',
@@ -43,25 +58,9 @@ export function usePriceColumns<T>(figuresOf: (row: T) => SecurityPriceFigures |
         header: t('watchlists.price'),
         group: priceGroup,
         sortValue: (row) => figuresOf(row)?.latestPrice ?? null,
-        cell: (row) => {
-          const f = figuresOf(row);
-          return (
-            f && (
-              <>
-                <div className="text-fg">{formatPrice(f.latestPrice, f.currency, locale)}</div>
-                {f.latestPriceDate && (
-                  <div className="text-[11px] text-fg-subtle">
-                    {quoteTimeOf(f.uuid, f.latestPriceDate) ?? formatDate(f.latestPriceDate, locale)}
-                  </div>
-                )}
-              </>
-            )
-          );
-        },
-        compact: (row) => {
-          const f = figuresOf(row);
-          return f && formatPrice(f.latestPrice, f.currency, locale);
-        },
+        cell: price,
+        // The date too: an old quote must not look like today's.
+        compact: price,
       },
       {
         id: 'allTimeHigh',
@@ -108,9 +107,9 @@ export function usePriceColumns<T>(figuresOf: (row: T) => SecurityPriceFigures |
       },
       ...PERIODS.map((period): ColumnDef<T> => {
         const changeOf = (row: T) => figuresOf(row)?.changes.find((c) => c.period === period);
-        const change = (row: T) => {
+        const change = (row: T, tag?: string) => {
           const c = changeOf(row);
-          return c && c.pct !== null ? <PriceChange pct={c.pct} previousDate={c.since} /> : null;
+          return c && c.pct !== null ? <PriceChange pct={c.pct} previousDate={c.since} period={tag} /> : null;
         };
         return {
           id: `change:${period}`,
@@ -119,8 +118,8 @@ export function usePriceColumns<T>(figuresOf: (row: T) => SecurityPriceFigures |
           header: t(`watchlists.period.${period}`),
           group: t('watchlists.changeGroup'),
           sortValue: (row) => changeOf(row)?.pct ?? null,
-          cell: change,
-          compact: change,
+          cell: (row) => change(row),
+          compact: (row) => change(row, t(`watchlists.period.${period}`)),
         };
       }),
     ];

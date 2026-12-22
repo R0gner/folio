@@ -87,6 +87,7 @@ export function TileSettings({ widget, onChange, index, count, onMove, periods, 
               periods={periods}
               followPeriod={t('dashboards.followsDashboard')}
               followFilter={t('dashboards.followsDashboard')}
+              followed={dashboard.filter}
               onChange={onChange}
             />
           )}

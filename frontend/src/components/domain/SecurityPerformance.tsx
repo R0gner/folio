@@ -326,7 +326,14 @@ export function SecurityPerformanceTable({
         errorClassName="p-3.5 md:px-5 md:pb-5 md:pt-0"
       >
         {() => (
-          <div className={cn('transition-opacity duration-150', query.isPlaceholderData && 'opacity-80')}>
+          <div
+            className={cn(
+              'transition-opacity duration-150',
+              // Fewer matches make the page shorter: without this room the search field would move while typing.
+              search && 'min-h-dvh',
+              query.isPlaceholderData && 'opacity-80',
+            )}
+          >
             <PagedList
               rows={rows}
               columns={columns}

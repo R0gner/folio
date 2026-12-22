@@ -1551,7 +1551,8 @@ async function checkDashboardEditor(browser, baseUrl, fileId, id) {
     const page = await context.newPage();
     setTimeouts(page);
     const problems = [];
-    page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
+    let conflict = false;
+    page.on('console', (m) => m.type() === 'error' && !(conflict && m.text().includes('409')) && problems.push(`console: ${m.text()}`));
     page.on('pageerror', (e) => problems.push(`exception: ${e.message}`));
     const items = page.getByRole('list', { name: 'Tiles' }).getByRole('listitem');
     const handle = (i) => items.nth(i).getByRole('button').first();
@@ -1586,6 +1587,18 @@ async function checkDashboardEditor(browser, baseUrl, fileId, id) {
       await drag(await middle(touch ? handle(3) : items.nth(3).getByRole('button').last()), { x: first.x + 5, y: first.y + 5 });
       const dragged = [start[3], ...start.slice(0, 3), ...start.slice(4)];
       await expectOrder('dragged the fourth tile to the front', dragged);
+      if (touch) {
+        // A real tap: a mouse click would hide a drag by finger that swallows the presses after it.
+        // More than once: Chrome itself may take the first one for the end of the drag.
+        const opens = async () => {
+          if (/\/tile\//.test(page.url())) return true;
+          await items.first().getByRole('button').last().tap({ timeout: 1000 }).catch(() => undefined);
+          return false;
+        };
+        await waitUntil(opens, { timeout: 3000, interval: 300, label: 'the settings of a tile tapped after a drag' });
+        await page.getByRole('button', { name: 'Done' }).click();
+        await items.first().waitFor();
+      }
       await handle(0).press('ArrowDown');
       await expectOrder('moved it back one place by keyboard', [dragged[1], dragged[0], ...dragged.slice(2)]);
       await items.first().getByRole('button').last().click();
@@ -1610,6 +1623,33 @@ async function checkDashboardEditor(browser, baseUrl, fileId, id) {
         await page.getByRole('button', { name: 'Done' }).waitFor();
         await page.goBack();
         await page.waitForURL(`**/data/dashboards/edit/${id}`);
+        // Deleted elsewhere: the unsaved work stays, and saving creates the dashboard again. Answered here, nothing is written.
+        let stored = null;
+        await context.route(/\/files\/[^/]+\/dashboards$/, async (route) => {
+          if (route.request().method() === 'PUT') {
+            if (!conflict) {
+              conflict = true;
+              return route.fulfill({ status: 409, contentType: 'application/problem+json', json: { status: 409, title: 'Conflict', detail: 'changed', code: 'dashboards-changed' } });
+            }
+            stored = { fileId, version: 'e2e', periods: [], dashboards: route.request().postDataJSON().dashboards };
+            return route.fulfill({ json: stored });
+          }
+          const response = await route.fetch();
+          const list = await response.json();
+          return route.fulfill({ response, json: stored ?? { ...list, dashboards: list.dashboards.filter((d) => d.id !== id) } });
+        });
+        await handle(0).press('ArrowDown');
+        await page.getByRole('button', { name: 'Save' }).click();
+        await page.getByRole('button', { name: 'Reload' }).click();
+        await page.getByText('This dashboard has been deleted in the meantime.').waitFor();
+        // Until it takes: a second press right after the first one counts as a double click.
+        const saved = async () => {
+          if (new URL(page.url()).pathname === `/dashboards/${id}`) return true;
+          await page.getByRole('button', { name: 'Save' }).click({ timeout: 1000 }).catch(() => undefined);
+          return false;
+        };
+        await waitUntil(saved, { interval: 300, label: 'the dashboard created again' });
+        if (!stored?.dashboards.some((d) => d.id === id)) problems.push('saving a dashboard deleted elsewhere did not send it');
       }
     } catch (e) {
       problems.push(`dashboard editor: ${e.message}`);

@@ -141,7 +141,8 @@ export function freeName(name: string, taken: readonly string[], maxLength = MAX
   const used = new Set(taken.map((n) => n.toLowerCase()));
   for (let i = 1; ; i++) {
     const suffix = i === 1 ? '' : ` ${i}`;
-    const candidate = name.slice(0, maxLength - suffix.length) + suffix;
+    // Never half an emoji at the cut, nor a space before the number.
+    const candidate = name.slice(0, maxLength - suffix.length).replace(/[\uD800-\uDBFF]$/, '').trimEnd() + suffix;
     if (!used.has(candidate.toLowerCase())) return candidate;
   }
 }
