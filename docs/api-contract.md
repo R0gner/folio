@@ -734,13 +734,14 @@ Query params: `filter`, `from`, `to`, `currency`.
       "taxes": 0.0,
       "portfolioName": "Depot",
       "accountName": "Verrechnungskonto",
+      "counterpartyName": null,
       "note": null
     }
   ]
 }
 ```
 
-`position` always covers all time up to today (like Holdings: cost basis = purchase cost); `from`/`to` only select `prices` (from the start day on, the value the period starts from; the latest quote ends the list like PP's price chart, and without `from` a security that has no bookings gets its whole history) and `transactions` (from the day after it). `price` is the booked amount per share in the transaction currency (fees and taxes included). `grossPricePerShare` is the execution price as PP shows it (gross value per share, fees and taxes excluded, forex unit honored) in the security's quote currency; it is set for depot bookings with shares (buy, sell, deliveries) and `null` otherwise. The price chart places trade markers at it. `security.currency` is `null` for securities without currency (PP indices such as `Dax`); their detail loads like any other (`grossPricePerShare` stays `null`).
+`position` always covers all time up to today (like Holdings: cost basis = purchase cost); `from`/`to` only select `prices` (from the start day on, the value the period starts from; the latest quote ends the list like PP's price chart, and without `from` a security that has no bookings gets its whole history) and `transactions` (from the day after it). `price` is the booked amount per share in the transaction currency (fees and taxes included). `grossPricePerShare` is the execution price as PP shows it (gross value per share, fees and taxes excluded, forex unit honored) in the security's quote currency; it is set for depot bookings with shares (buy, sell, deliveries) and `null` otherwise. The price chart places trade markers at it. `counterpartyName` is the other depot of a transfer (`TRANSFER_OUT`: the target), else `null`. `security.currency` is `null` for securities without currency (PP indices such as `Dax`); their detail loads like any other (`grossPricePerShare` stays `null`).
 
 `allTimeRange` and `periodRange` are the highest and lowest price ever and in the period, up to `to`, in the security's quote currency, as PP's columns "All-time high" and "Quote range" count them: the latest quote is included, the price of the start day is not. `fromHigh` is the distance of the last price to the high as a ratio (0 at the high). `null` without prices. `GET /performance/securities` carries both per security.
 

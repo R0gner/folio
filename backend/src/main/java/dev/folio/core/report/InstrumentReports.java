@@ -30,7 +30,9 @@ import java.util.Optional;
 import name.abuchen.portfolio.model.Classification;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.CostMethod;
+import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.PortfolioTransaction;
+import name.abuchen.portfolio.model.PortfolioTransferEntry;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.SecurityEvent;
 import name.abuchen.portfolio.model.SecurityPrice;
@@ -186,6 +188,8 @@ public final class InstrumentReports {
                 ReportSupport.taxes(tx),
                 owner.portfolioName(),
                 owner.accountName(),
+                tx.getCrossEntry() instanceof PortfolioTransferEntry transfer
+                    ? ((Portfolio) transfer.getCrossOwner(tx)).getName() : null,
                 blankToNull(tx.getNote()),
                 ReportSupport.exDate(tx),
                 blankToNull(tx.getSource())

@@ -1037,6 +1037,8 @@ export interface InstrumentTransaction {
   taxes: number;
   portfolioName: string | null;
   accountName: string | null;
+  /** The other side of a transfer: the target of TRANSFER_OUT, the source of TRANSFER_IN. */
+  counterpartyName: string | null;
   note: string | null;
   /** Ex-dividend date of a dividend. */
   exDate: IsoDate | null;

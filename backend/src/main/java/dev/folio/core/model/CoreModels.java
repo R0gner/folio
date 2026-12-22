@@ -625,6 +625,7 @@ public final class CoreModels {
         double taxes,
         @Nullable String portfolioName,
         @Nullable String accountName,
+        @Doc("The other side of a transfer: the target of TRANSFER_OUT, the source of TRANSFER_IN.") @Nullable String counterpartyName,
         @Nullable String note,
         @Doc("Ex-dividend date of a dividend.") @Nullable LocalDate exDate,
         @Doc("Where the booking comes from, e.g. the imported file (PP's 'source').") @Nullable String bookingSource
