@@ -106,6 +106,7 @@
     "cash": "Cash",
     "invested": "Invested",
     "investedShort": "Inv.",
+    "since": "Since {{date}}",
     "moreBookings_one": "+ {{count}} more booking",
     "moreBookings_other": "+ {{count}} more bookings",
     "dividendsShort": "Div.",
@@ -115,7 +116,6 @@
     "performanceModeValue": "Value",
     "expandChart": "Fullscreen chart",
     "closeFullscreen": "Close fullscreen",
-    "allocationChart": "Top Allocation",
     "allocationTaxonomy": "Select allocation taxonomy",
     "topHoldings": "Top Holdings",
     "viewAllHoldings": "View all holdings",
@@ -1239,6 +1239,7 @@
     "since": "vs. {{date}}"
   },
   "list": {
+    "ownOrder": "Own order",
     "search": "Search",
     "closeSearch": "Close search",
     "clearSearch": "Clear search",

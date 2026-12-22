@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MonthlyReturnsResponse } from '@/api/types';
+import { PERCENT_TEXT } from '@/components/domain/PriceChange';
 import { Button } from '@/components/ui/Button';
 import { ListSkeleton, QueryState } from '@/components/ui/QueryState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useMonthlyReturnsQuery } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
-import { formatPercent, formatShortMonth } from '@/lib/format';
+import { formatPercent, formatShortMonth, percentSign } from '@/lib/format';
 import { formatCellPercent, monthTint } from '@/lib/monthlyReturns';
 
 type YearReturns = MonthlyReturnsResponse['years'][number];
@@ -89,7 +90,7 @@ function Heatmap({ years, stale }: { years: YearReturns[]; stale: boolean }) {
                     'rounded-sm py-1.5 text-center text-xs whitespace-nowrap @[41rem]:h-9 @[41rem]:py-0',
                     wideCell,
                     value === null ? 'text-fg-subtle' : 'text-fg',
-                    value === 0 && 'bg-surface-subtle',
+                    value !== null && percentSign(value, 1) === 0 && 'bg-surface-subtle',
                   )}
                 >
                   <span className="block text-[11px] text-fg/80 @[41rem]:hidden" aria-hidden="true">
@@ -104,7 +105,7 @@ function Heatmap({ years, stale }: { years: YearReturns[]; stale: boolean }) {
                 title={total === null ? undefined : formatPercent(total, locale, { isRatio: true, signed: true })}
                 className={cn(
                   'order-first col-start-4 col-span-3 row-start-1 self-center pb-1 text-right text-sm font-semibold whitespace-nowrap @[41rem]:pb-0',
-                  total === null || total === 0 ? 'text-fg-muted' : total > 0 ? 'text-positive' : 'text-negative',
+                  PERCENT_TEXT[percentSign(total, 1)],
                 )}
               >
                 {total === null

@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 import type { MonthlyReturnsResponse } from '@/api/types';
-import { formatShortMonth } from '@/lib/format';
+import { formatShortMonth, percentSign } from '@/lib/format';
 import { formatCellPercent, monthTint } from '@/lib/monthlyReturns';
 import type { ShareModel } from '@/lib/shareImage/model';
 
@@ -13,7 +13,7 @@ export function monthlyShareModel({ years }: MonthlyReturnsResponse, subtitle: s
       id: String(year),
       title: String(year),
       value: {
-        tone: total ? (total > 0 ? 'positive' : 'negative') : 'muted',
+        tone: ({ [-1]: 'negative', 0: 'muted', 1: 'positive' } as const)[percentSign(total, 1)],
         text: (locale) => (total === null ? '—' : formatCellPercent(total, locale, true)),
       },
       tiles: months.map((value, month) => ({

@@ -82,7 +82,7 @@ export function WatchlistsPage() {
       items.push(
         { id: 'columns', group: 'item', label: t('watchlists.columns'), icon: Columns3, onSelect: () => setDialog('columns') },
         { id: 'rename', group: 'item', label: t('watchlists.rename'), icon: Pencil, onSelect: () => setRenaming(true) },
-        { id: 'delete', group: 'item', label: t('watchlists.delete'), icon: Trash2, onSelect: () => setDialog('delete') },
+        { id: 'delete', group: 'item', label: t('watchlists.delete'), icon: Trash2, danger: true, onSelect: () => setDialog('delete') },
       );
     }
     items.push({ id: 'new-watchlist', label: t('watchlists.newList'), icon: Plus, onSelect: () => setDialog('create') });
@@ -288,19 +288,36 @@ function WatchlistPane({
     () => watchlist.securities.filter((s) => s.uuid !== pending?.uuid && !writing.has(s.uuid)),
     [watchlist, pending, writing],
   );
+  const count = t('watchlists.count', { count: rows.length });
+
+  const renameMutation = useWatchlistMutation();
+  const rename = async (newName: string) => {
+    await renameMutation.mutateAsync([{ op: 'watchlist.update', input: { name: watchlist.name, newName } }]);
+    onRenamed(newName);
+  };
 
   return (
     <>
       <PageSection className="min-w-0">
         <div className="px-3.5 pt-3 pb-3 md:px-5 md:pt-4">
-          {renaming ? (
-            <RenameForm watchlist={watchlist} onDone={onRenamed} />
-          ) : (
             <PageHeader
               variant="pane"
               title={watchlist.name}
+              editableTitle={
+                renaming
+                  ? {
+                      editing: true,
+                      onEditingChange: (editing) => !editing && onRenamed(null),
+                      onSave: rename,
+                      busy: renameMutation.isPending,
+                      error: renameMutation,
+                      onResetError: renameMutation.reset,
+                      inputLabel: t('watchlists.name'),
+                    }
+                  : undefined
+              }
               adornment={
-                canSwitch && (
+                canSwitch && !renaming && (
                   <Button
                     variant="ghost"
                     size="iconSm"
@@ -313,18 +330,20 @@ function WatchlistPane({
                   </Button>
                 )
               }
-              subtitle={<p className="mt-0.5 text-xs text-fg-muted tabular-nums">{t('watchlists.count', { count: rows.length })}</p>}
+              // Phones have the count in the list's header.
+              subtitle={<p className="mt-0.5 text-xs text-fg-muted tabular-nums max-md:hidden">{count}</p>}
               actions={
-                <PrimaryAction
-                  label={t('watchlists.addSecurity')}
-                  disabled={!canWrite}
-                  title={writeLock}
-                  fab={canWrite && !pending}
-                  onClick={() => onDialog('add')}
-                />
+                !renaming && (
+                  <PrimaryAction
+                    label={t('watchlists.addSecurity')}
+                    disabled={!canWrite}
+                    title={writeLock}
+                    fab={canWrite && !pending}
+                    onClick={() => onDialog('add')}
+                  />
+                )
               }
             />
-          )}
         </div>
         <MutationError mutation={mutation} />
         <ConfigurableList
@@ -333,6 +352,7 @@ function WatchlistPane({
           defs={defs}
           columnIds={watchlist.columns}
           sortKey="folio.watchlists.sort"
+          summary={count}
           removable={canWrite ? { onRemove: remove, label: (e) => t('watchlists.removeEntry', { name: e.name }) } : undefined}
           getRowKey={(e) => e.uuid}
           rowType="object"
@@ -431,47 +451,6 @@ function useColumnDefs(): ColumnDef<WatchlistEntry>[] {
       }),
     ];
   }, [t, locale, quoteTimeOf]);
-}
-
-/** Renames in place of the title: Enter saves, Escape cancels. */
-function RenameForm({ watchlist, onDone }: { watchlist: Watchlist; onDone: (name: string | null) => void }) {
-  const { t } = useTranslation();
-  const mutation = useWatchlistMutation();
-  const [name, setName] = useState(watchlist.name);
-  const trimmed = name.trim();
-  const save = () => {
-    if (!trimmed || trimmed === watchlist.name) return onDone(null);
-    mutation.mutate([{ op: 'watchlist.update', input: { name: watchlist.name, newName: trimmed } }], {
-      onSuccess: () => onDone(trimmed),
-    });
-  };
-  return (
-    <form
-      className="space-y-2"
-      onSubmit={(e) => {
-        e.preventDefault();
-        save();
-      }}
-    >
-      <div className="flex items-center gap-2">
-        <Input
-          autoFocus
-          aria-label={t('watchlists.name')}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => e.key === 'Escape' && !mutation.isPending && onDone(null)}
-          className="h-9 text-base font-semibold max-w-md"
-        />
-        <Button type="button" variant="secondary" size="sm" disabled={mutation.isPending} onClick={() => onDone(null)}>
-          {t('import.cancel')}
-        </Button>
-        <Button type="submit" size="sm" disabled={!trimmed} busy={mutation.isPending}>
-          {t('watchlists.save')}
-        </Button>
-      </div>
-      <MutationError mutation={mutation} />
-    </form>
-  );
 }
 
 /** Below 1024 px: the watchlists to switch to, and a new one. */

@@ -178,8 +178,9 @@ function SectionHeader({
   );
 }
 
-// Top bar height (h-14 on desktop; the 48px mobile bar hides the title slightly early, which reads fine).
-const TOP_BAR_OFFSET = '-56px 0px 0px 0px';
+// Top bar height (h-14 on desktop; the 48px mobile bar hides the title slightly early, which reads fine) plus the
+// empty bottom of the title's line box: a page may end when only that is still below the bar.
+const TOP_BAR_OFFSET = '-62px 0px 0px 0px';
 
 /**
  * Reports whether the page title is visible below the top bar, so the bar can take the title over once it

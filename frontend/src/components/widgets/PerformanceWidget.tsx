@@ -11,6 +11,7 @@ import { useLiveSecurities } from '@/hooks/useLive';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useBenchmarksQuery, usePerformanceQuery } from '@/hooks/useQueries';
 import { assignSlots } from '@/lib/benchmarks';
+import { hasPerformance } from '@/lib/performance';
 import { PERFORMANCE_PATH } from '@/lib/routes';
 import { selectValue, type WidgetContentProps, type WidgetDefinition, type WidgetOptions } from './widget';
 import { WidgetHeader } from './WidgetHeader';
@@ -63,7 +64,7 @@ function PerformanceContent({ options, title, aside }: WidgetContentProps) {
         <div className="absolute inset-0">
           {!data ? (
             <Skeleton className="h-full w-full" />
-          ) : data.series.length === 0 ? (
+          ) : !hasPerformance(data.series) ? (
             <EmptyState title={t('overview.noData')} />
           ) : (
             <PerformanceChart

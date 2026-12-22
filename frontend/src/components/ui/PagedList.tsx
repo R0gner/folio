@@ -154,7 +154,12 @@ export function PagedList<T>(props: PagedListProps<T>) {
       {(layout === 'table' || !renderMobileRow) && (
         <DataTable
           data={shown as T[]}
-          columns={removable ? [...columns, removeColumn(removable)] : columns}
+          columns={[
+            ...columns,
+            ...(removable ? [removeColumn(removable)] : []),
+            // A matrix (`fixedLayout`) has no room to spare; its cells fill the width.
+            ...(rowRole === 'link' && onRowClick && !fixedLayout ? [openColumn((row: T) => groups?.isOpen(row) === undefined && clickable(row))] : []),
+          ]}
           getRowKey={getRowKey}
           sortBy={sort?.sortBy}
           sortDir={sort?.sortDir}
@@ -230,6 +235,18 @@ export function PagedList<T>(props: PagedListProps<T>) {
       {footer && <InfiniteScrollSentinel {...footer} />}
     </div>
   );
+}
+
+/** The chevron of rows that lead to a page, as on the phone cards. */
+function openColumn<T>(leadsOn: (row: T) => boolean): DataTableColumn<T> {
+  return {
+    id: '__open',
+    header: '',
+    align: 'right',
+    headerClassName: '!pl-0',
+    cellClassName: 'w-8 !pl-0',
+    cell: (row) => leadsOn(row) && <ChevronRight className="inline-block h-4 w-4 text-fg-subtle" aria-hidden="true" />,
+  };
 }
 
 function removeColumn<T>(removable: NonNullable<PagedListProps<T>['removable']>): DataTableColumn<T> {

@@ -51,11 +51,7 @@ export function AllocationPanel({ tile }: AllocationPanelProps) {
             tile.aside
           ) : taxonomyReport.taxonomies.length > 1 ? (
             <Select value={selectedTaxonomy.id} onValueChange={setSelectedTaxonomyId}>
-              <SelectTrigger
-                size="sm"
-                aria-label={t('overview.allocationTaxonomy')}
-                className="max-w-[150px]"
-              >
+              <SelectTrigger size="sm" aria-label={t('overview.allocationTaxonomy')}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -74,8 +70,8 @@ export function AllocationPanel({ tile }: AllocationPanelProps) {
   }
 
   if (overview && overview.allocation.slices.length > 0) {
-    const { slices, taxonomyName } = overview.allocation;
-    const title = tile?.title ?? (taxonomyName || t('overview.allocationChart'));
+    const { slices, taxonomyId, taxonomyName } = overview.allocation;
+    const title = tile?.title ?? (taxonomyId ? taxonomyName : t('nav.holdings'));
     return (
       <>
         <CardHeader className={tile && TILE_HEADER}>

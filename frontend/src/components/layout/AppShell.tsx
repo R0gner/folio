@@ -644,7 +644,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             >
               {/* One ⋯ on phones: the page's own actions (edit, new …) above the app-wide ones. */}
               <div className={cn('-mx-1 space-y-0.5', (barScope !== 'app' || authMode === 'password') && 'mb-3 pb-3 border-b border-border')}>
-                {menuActions.map(({ id, label, icon: Icon, onSelect, group }, i) => (
+                {menuActions.map(({ id, label, icon: Icon, onSelect, group, danger }, i) => (
                   <div key={id}>
                     {i > 0 && group !== menuActions[i - 1]?.group && (
                       <div role="separator" className="my-1.5 border-t border-border" />
@@ -656,9 +656,12 @@ export function AppShell({ children }: { children: ReactNode }) {
                         setSettingsDrawerOpen(false);
                         onSelect();
                       }}
-                      className="w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-left text-fg hover:bg-surface-hover active:bg-surface-hover cursor-pointer"
+                      className={cn(
+                        'w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-left cursor-pointer',
+                        danger ? 'text-negative hover:bg-negative-bg active:bg-negative-bg' : 'text-fg hover:bg-surface-hover active:bg-surface-hover',
+                      )}
                     >
-                      {Icon && <Icon className="h-4 w-4 text-fg-muted shrink-0" aria-hidden="true" />}
+                      {Icon && <Icon className={cn('h-4 w-4 shrink-0', !danger && 'text-fg-muted')} aria-hidden="true" />}
                       <span className="truncate">{label}</span>
                     </button>
                   </div>

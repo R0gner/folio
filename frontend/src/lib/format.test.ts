@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { IsoDate } from '@/api/types';
 import { shareCountText } from '@/lib/shareCount';
+import { monthTint } from '@/lib/monthlyReturns';
 import { translator } from '@/lib/testI18n';
 import {
   areAmountsHidden,
@@ -21,6 +22,7 @@ import {
   formatShortMonth,
   formatSignedShares,
   formatTimestamp,
+  percentSign,
 } from '@/lib/format';
 
 // Intl separates with (narrow) no-break spaces; compare with plain spaces.
@@ -245,4 +247,11 @@ describe('hidden amounts (privacy mode)', () => {
     expect(areAmountsHidden(displayLocale('de', true))).toBe(true);
     expect(areAmountsHidden('en')).toBe(false);
   });
+});
+
+test('gives a percentage that reads as zero no sign', () => {
+  expect([0.00004, -0.00004, 0, null].map((v) => percentSign(v))).toEqual([0, 0, 0, 0]);
+  expect([0.0001, -0.0001].map((v) => percentSign(v))).toEqual([1, -1]);
+  expect([0.0004, -0.0004, 0.0006].map((v) => percentSign(v, 1))).toEqual([0, 0, 1]);
+  expect([monthTint(-0.0004), monthTint(-0.0006)?.tone]).toEqual([null, 'negative']);
 });

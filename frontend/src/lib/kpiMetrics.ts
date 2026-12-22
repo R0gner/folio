@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next';
 import type { OverviewResponse } from '@/api/types';
 import { todayIsoDate } from '@/lib/dates';
 import { dayChangeText } from '@/lib/dayChange';
-import { formatCurrency, formatDate, formatIrr, formatPercent, type DisplayLocale } from '@/lib/format';
+import { formatCurrency, formatDate, formatIrr, formatPercent, percentSign, type DisplayLocale } from '@/lib/format';
 
 type Kpis = OverviewResponse['kpis'];
 
@@ -21,6 +21,8 @@ export interface KpiFigure {
 }
 
 const trendOf = (value: number | null): KpiFigure['trend'] => (!value ? 'neutral' : value > 0 ? 'positive' : 'negative');
+
+const percentTrend = (ratio: number | null): KpiFigure['trend'] => trendOf(percentSign(ratio));
 
 /** An amount in the reporting currency; `trend` signs and colours it. */
 const amount =
@@ -51,21 +53,22 @@ const METRICS = {
   }),
   absoluteGain: (c) => ({
     ...amount('absoluteGain', true)(c),
-    subValue: `${c.t('overview.investedShort')} ${formatCurrency(c.report.kpis.investedCapital, c.report.currency, c.locale)}`,
+    // The gain belongs to the period; the invested capital does not (it counts from the first booking on).
+    subValue: c.t('overview.since', { date: formatDate(c.report.from, c.locale) }),
   }),
   ttwror: ({ report: { kpis }, locale }) => ({
     value: formatPercent(kpis.ttwror, locale, { signed: true, isRatio: true }),
     subValue: kpis.ttwrorAnnualized === null ? undefined : `${formatIrr(kpis.ttwrorAnnualized, locale)} p.a.`,
-    trend: trendOf(kpis.ttwror),
+    trend: percentTrend(kpis.ttwror),
   }),
   ttwrorAnnualized: ({ report: { kpis }, locale }) => ({
     value: formatIrr(kpis.ttwrorAnnualized, locale),
-    trend: trendOf(kpis.ttwrorAnnualized),
+    trend: percentTrend(kpis.ttwrorAnnualized),
   }),
   irr: ({ report: { kpis }, locale }) => ({
     value: formatIrr(kpis.irr, locale),
     subValue: kpis.maxDrawdown === null ? undefined : `DD ${formatPercent(kpis.maxDrawdown, locale, { isRatio: true })}`,
-    trend: trendOf(kpis.irr),
+    trend: percentTrend(kpis.irr),
   }),
   turnoverRate: ({ report: { kpis }, locale }) => ({ value: formatPercent(kpis.turnoverRate, locale, { isRatio: true }) }),
   cashValue: (c) => ({
