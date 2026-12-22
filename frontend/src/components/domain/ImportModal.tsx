@@ -28,8 +28,11 @@ import {
   SelectValue,
 } from '@/components/ui/Select';
 import { ImportFileStatus, ImportProblems } from '@/components/domain/ImportFileStatus';
+import { ImportOptionFields } from '@/components/domain/ImportOptionFields';
+import { ImportTargetFields } from '@/components/domain/ImportTargetFields';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { IMPORT_RETURN, usePickedSecurity } from '@/hooks/useNewSecurity';
+import { usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useAccountsQuery, useImportMutation, useInstrumentsQuery } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
@@ -37,16 +40,25 @@ import { errorMessage } from '@/lib/errors';
 import { formatCurrency, formatDate, formatShares } from '@/lib/format';
 import { shareCountText } from '@/lib/shareCount';
 import { chooseAll, isChosen, summarizeChoice, type ImportChoice } from '@/lib/importChoice';
-import { rememberImportTarget, resolveImportTarget } from '@/lib/importTarget';
+import {
+  DEFAULT_IMPORT_OPTIONS,
+  isImportOptions,
+  rememberImportTarget,
+  resolveImportTarget,
+  targetGroups,
+  targetOf,
+  toRequestTargets,
+  type ImportOptions,
+  type ImportTarget,
+  type ImportTargets,
+} from '@/lib/importTarget';
 import { detectImportKind, withImportExtension } from '@/lib/sharedFiles';
 
 /** What an import needs to go on after one of its securities was searched online. */
 export interface PausedImport {
   files: File[];
   csvPreset: CsvImportPreset;
-  portfolioUuid: string;
-  accountUuid: string;
-  manualTarget: boolean;
+  targets: ImportTargets;
   choice: ImportChoice;
   isin: string;
 }
@@ -79,16 +91,17 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [fileKind, setFileKind] = useState<'pdf' | 'csv' | null>(null);
   const [csvPreset, setCsvPreset] = useState<CsvImportPreset>(resumed?.csvPreset ?? 'auto');
-  const [portfolioUuid, setPortfolioUuid] = useState<string>(resumed?.portfolioUuid ?? '');
-  const [accountUuid, setAccountUuid] = useState<string>(resumed?.accountUuid ?? '');
+  const [targets, setTargets] = useState<ImportTargets>(resumed?.targets ?? {});
+  const [options, setOptions] = usePersistentState('folio.import.options', DEFAULT_IMPORT_OPTIONS, {
+    storage: 'local',
+    isValid: isImportOptions,
+  });
   const [choice, setChoice] = useState<ImportChoice>(resumed?.choice ?? {});
   const [localError, setLocalError] = useState<string | null>(initialError ?? null);
   const [preview, setPreview] = useState<ImportResponse | null>(null);
   const [committed, setCommitted] = useState<ImportResponse | null>(null);
   const [streamed, setStreamed] = useState<{ files: (ImportFileResult | undefined)[]; done: number } | null>(null);
   const runIdRef = useRef(0);
-  // Broker-based depot pre-selection never overrides a manual pick (see lib/importTarget).
-  const manualTargetRef = useRef(resumed?.manualTarget ?? false);
 
   const activePortfolios = useMemo(
     () => (accountsData?.portfolios ?? []).filter((p) => !p.retired),
@@ -99,25 +112,17 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
     [accountsData?.accounts],
   );
 
-  const effectivePortfolioUuid = portfolioUuid || activePortfolios[0]?.uuid || '';
-  const effectiveAccountUuid = useMemo(() => {
-    if (accountUuid) return accountUuid;
-    const chosenPortfolio = activePortfolios.find((p) => p.uuid === effectivePortfolioUuid);
-    if (chosenPortfolio?.referenceAccountUuid) return chosenPortfolio.referenceAccountUuid;
-    return activeAccounts[0]?.uuid || '';
-  }, [accountUuid, activePortfolios, effectivePortfolioUuid, activeAccounts]);
-
   const resetState = useCallback(() => {
     setSelectedFiles((prev) => (prev.length === 0 ? prev : []));
     setFileKind(null);
     setCsvPreset('auto');
     setChoice({});
+    setTargets({});
     setLocalError(null);
     setPreview(null);
     setCommitted(null);
     setStreamed(null);
     runIdRef.current++;
-    manualTargetRef.current = false;
     resetImport();
   }, [resetImport]);
 
@@ -134,8 +139,8 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
       kind: 'pdf' | 'csv',
       opts?: {
         preset?: CsvImportPreset;
-        portfolio?: string;
-        account?: string;
+        targets?: ImportTargets;
+        options?: ImportOptions;
       },
     ) => {
       setLocalError(null);
@@ -158,8 +163,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
           },
           preset: kind === 'csv' ? (opts?.preset ?? csvPreset) : undefined,
           dryRun: true,
-          portfolioUuid: (opts?.portfolio ?? effectivePortfolioUuid) || undefined,
-          accountUuid: (opts?.account ?? effectiveAccountUuid) || undefined,
+          settings: { ...(opts?.options ?? options), targets: toRequestTargets(opts?.targets ?? targets) },
         },
         {
           onSuccess: (res) => {
@@ -171,8 +175,22 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
         },
       );
     },
-    [csvPreset, effectiveAccountUuid, effectivePortfolioUuid, mutateImport],
+    [csvPreset, mutateImport, options, targets],
   );
+
+  const changeTargets = useCallback(
+    (next: ImportTargets) => {
+      setTargets(next);
+      if (selectedFiles.length > 0 && fileKind) runPreview(selectedFiles, fileKind, { targets: next });
+    },
+    [fileKind, runPreview, selectedFiles],
+  );
+
+  const changeOptions = (next: ImportOptions) => {
+    setOptions(next);
+    // The other options do not change what the preview shows.
+    if (next.convertToDelivery !== options.convertToDelivery && fileKind) runPreview(selectedFiles, fileKind, { options: next });
+  };
 
   const handleFilesSelected = useCallback(
     (fileList: FileList | File[], mode: 'add' | 'replace' = 'add') => {
@@ -238,34 +256,19 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
   // A preview is recomputed while the previous one stays visible (dimmed), never blanked.
   const refreshing = analyzing && preview !== null;
 
-  // Banks recognized in the current preview (one per file; unrecognized files are skipped).
-  const recognizedBanks = useMemo(
-    () =>
-      new Set(
-        (preview?.files ?? [])
-          .filter((f) => f.itemCount > 0 && f.extractorLabel)
-          .map((f) => f.extractorLabel as string),
-      ),
-    [preview],
-  );
-  // One import books into one depot, so documents from different banks go in separate imports.
-  const mixedBanks = recognizedBanks.size > 1;
-
-  // Pre-select the depot that belongs to the recognized bank (see lib/importTarget).
+  // Pre-select the depot that belongs to each recognized bank (see lib/importTarget).
   useEffect(() => {
-    if (!preview || manualTargetRef.current || !selectedFileId || !fileKind || recognizedBanks.size !== 1) return;
-    const [label] = recognizedBanks;
-    const target = resolveImportTarget(selectedFileId, label, activePortfolios, activeAccounts);
-    if (!target || target.portfolioUuid === effectivePortfolioUuid) return;
-    const account =
-      target.accountUuid ??
-      activePortfolios.find((p) => p.uuid === target.portfolioUuid)?.referenceAccountUuid ??
-      '';
-    setPortfolioUuid(target.portfolioUuid);
-    setAccountUuid(account);
-    // Duplicate detection is per depot, so the preview must be recomputed for the new target.
-    runPreview(selectedFiles, fileKind, { portfolio: target.portfolioUuid, account });
-  }, [activeAccounts, activePortfolios, effectivePortfolioUuid, fileKind, preview, recognizedBanks, runPreview, selectedFileId, selectedFiles]);
+    if (!preview || !selectedFileId || !fileKind) return;
+    const found: Record<string, ImportTarget> = {};
+    for (const { key, bank, portfolioUuid } of targetGroups(preview.files, targets)) {
+      if (!bank || key in targets) continue;
+      const target = resolveImportTarget(selectedFileId, bank, activePortfolios, activeAccounts);
+      if (target && (target.portfolioUuid !== portfolioUuid || target.accountUuids.length > 0)) found[key] = target;
+    }
+    if (Object.keys(found).length === 0) return;
+    // Duplicates are looked for in the target, so the preview must be computed again.
+    changeTargets({ ...targets, ...found });
+  }, [activeAccounts, activePortfolios, changeTargets, fileKind, preview, selectedFileId, targets]);
 
   // Consume OS-provided files exactly once, after accounts load so the preview targets the
   // same default portfolio/account as a manual pick would.
@@ -288,21 +291,14 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
         files: selectedFiles,
         preset: fileKind === 'csv' ? csvPreset : undefined,
         dryRun: false,
-        portfolioUuid: effectivePortfolioUuid || undefined,
-        accountUuid: effectiveAccountUuid || undefined,
+        settings: { ...options, targets: toRequestTargets(targets) },
         items: summary.chosen,
       },
       {
         onSuccess: (res) => {
           setCommitted(res);
-          const labels = new Set(
-            res.files.filter((f) => f.itemCount > 0 && f.extractorLabel).map((f) => f.extractorLabel as string),
-          );
-          if (selectedFileId && labels.size === 1 && effectivePortfolioUuid) {
-            rememberImportTarget(selectedFileId, [...labels][0], {
-              portfolioUuid: effectivePortfolioUuid,
-              accountUuid: effectiveAccountUuid || undefined,
-            });
+          for (const group of targetGroups(res.files, targets)) {
+            if (selectedFileId && group.bank && !group.single) rememberImportTarget(selectedFileId, group.bank, targetOf(group));
           }
         },
       },
@@ -324,7 +320,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
 
   const error =
     localError ??
-    (importMutation.isError ? errorMessage(importMutation.error) : mixedBanks ? t('import.mixedBanksError') : undefined);
+    (importMutation.isError ? errorMessage(importMutation.error) : undefined);
   const errorRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (error) errorRef.current?.scrollIntoView({ block: 'nearest' });
@@ -425,7 +421,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
       <Button
         variant="default"
         size="sm"
-        disabled={summary.chosen.length === 0 || mixedBanks || importMutation.isPending}
+        disabled={summary.chosen.length === 0 || importMutation.isPending}
         busy={importMutation.isPending}
         onClick={handleCommit}
       >
@@ -544,62 +540,20 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
                   </div>
                 )}
 
-                {/* Target Depot, Account, CSV Preset */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <FormField label={t('import.targetDepot')}>
-                    {(field) => (
-                      <Select
-                        value={effectivePortfolioUuid}
-                        disabled={activePortfolios.length === 0}
-                        onValueChange={(val) => {
-                          manualTargetRef.current = true;
-                          setPortfolioUuid(val);
-                          if (selectedFiles.length > 0 && fileKind) {
-                            runPreview(selectedFiles, fileKind, { portfolio: val });
-                          }
-                        }}
-                      >
-                        <SelectTrigger {...field} className="w-full">
-                          <SelectValue placeholder={t('import.noActiveDepot')} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {activePortfolios.map((p) => (
-                            <SelectItem key={p.uuid} value={p.uuid}>
-                              {p.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
-                  </FormField>
-
-                  <FormField label={t('import.targetAccount')}>
-                    {(field) => (
-                      <Select
-                        value={effectiveAccountUuid}
-                        disabled={activeAccounts.length === 0}
-                        onValueChange={(val) => {
-                          manualTargetRef.current = true;
-                          setAccountUuid(val);
-                          if (selectedFiles.length > 0 && fileKind) {
-                            runPreview(selectedFiles, fileKind, { account: val });
-                          }
-                        }}
-                      >
-                        <SelectTrigger {...field} className="w-full">
-                          <SelectValue placeholder={t('import.noActiveAccount')} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {activeAccounts.map((a) => (
-                            <SelectItem key={a.uuid} value={a.uuid}>
-                              {a.name} ({a.currency})
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
-                  </FormField>
-
+                {preview && preview.files.some((f) => f.itemCount > 0) && (
+                  <ImportTargetFields
+                    files={preview.files}
+                    targets={targets}
+                    portfolios={activePortfolios}
+                    accounts={activeAccounts}
+                    onChange={(key, target) => {
+                      const others = Object.fromEntries(Object.entries(targets).filter(([k]) => k !== key));
+                      changeTargets(target ? { ...others, [key]: target } : others);
+                    }}
+                  />
+                )}
+                {selectedFiles.length > 0 && (
+                  <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
                   {fileKind === 'csv' && (
                     <FormField label={t('import.csvPreset')}>
                       {(field) => (
@@ -627,8 +581,9 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
                       )}
                     </FormField>
                   )}
-
-                </div>
+                    <ImportOptionFields value={options} onChange={changeOptions} />
+                  </div>
+                )}
 
                 {/* Preview Result */}
                 {preview && (
@@ -657,9 +612,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
                             onSearchSecurity({
                               files: selectedFiles,
                               csvPreset,
-                              portfolioUuid,
-                              accountUuid,
-                              manualTarget: manualTargetRef.current,
+                              targets,
                               choice,
                               isin: it.isin!,
                             })
@@ -772,7 +725,11 @@ function WhyNot({ item }: { item: ImportPreviewItem }) {
   if (item.importable) return null;
   return (
     <div className={cn('text-[11px] break-words', item.sameDocumentAs ? 'text-warning' : 'text-negative')}>
-      {item.sameDocumentAs ? t('import.sameDocumentAs', { name: item.sameDocumentAs }) : item.warnings[0]}
+      {item.sameDocumentAs ? t('import.sameDocumentAs', { name: item.sameDocumentAs }) : item.missingTarget === 'account'
+          ? t('import.noAccountIn', { currency: item.currency })
+          : item.missingTarget === 'depot'
+            ? t('import.noActiveDepot')
+            : item.warnings[0]}
     </div>
   );
 }

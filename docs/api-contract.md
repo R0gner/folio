@@ -1751,10 +1751,16 @@ Content-Type: `multipart/form-data`
 - Query or form params:
   - `dryRun`: boolean (default `true`; OR-combined between query and form)
   - `portfolioUuid`: optional target depot UUID (defaults to first active portfolio)
-  - `accountUuid`: optional target cash account UUID (defaults to target portfolio's reference account or first active account)
+  - `accountUuid`: optional target cash account UUID for bookings in its currency; see `accounts` below
   - `skipDuplicates`: boolean (default `true`)
   - `items`: optional, comma-separated `items[].id` of a dry run. Imports exactly these, also duplicates, and ignores
     `skipDuplicates`; an empty value imports none; missing means every item
+  - `targets`: optional JSON array `[{"document","bank","portfolioUuid","accountUuids"}]` for documents that go elsewhere:
+    `document` is `files[].document`, `bank` is `files[].extractorLabel` of a dry run. The entry naming the document counts,
+    then the one naming its bank, then `portfolioUuid`/`accountUuid`. Not a JSON array: `400`
+  - `convertToDelivery`: boolean (default `false`), books purchases and sales as deliveries, without a cash account
+  - `removeDividends`: boolean (default `false`), adds a withdrawal of the same amount to every dividend
+  - `importNotes`: boolean (default `true`), keeps the notes of the documents
   - `source`: optional audit actor label (default `"pdf-import"`)
   - `stream`: boolean (default `false`, dry run only). Answers `application/x-ndjson`: one line
     `{"type":"file","progress":{"index","done","total","file":ImportFileResult}}` per document as soon as it
@@ -1778,12 +1784,15 @@ Response (`200 OK` on `dryRun=true`, `201 Created` on `dryRun=false`):
   "skippedDuplicates": 1,
   "files": [
     {
+      "document": "9f2c41d07b3e",
       "filename": "scalable-buy-2026-03.pdf",
       "extractorLabel": "Baader Bank / Scalable Capital",
       "csvType": null,
       "itemCount": 2,
       "errors": [],
-      "problems": []
+      "problems": [],
+      "portfolioUuid": "…",
+      "accounts": [{ "currency": "EUR", "accountUuid": "…" }]
     }
   ],
   "items": [
@@ -1806,7 +1815,10 @@ Response (`200 OK` on `dryRun=true`, `201 Created` on `dryRun=false`):
       "duplicate": false,
       "duplicateReason": null,
       "sameDocumentAs": null,
-      "warnings": []
+      "warnings": [],
+      "portfolioUuid": "…",
+      "accountUuid": "…",
+      "missingTarget": null
     }
   ]
 }
@@ -1816,7 +1828,9 @@ Response (`200 OK` on `dryRun=true`, `201 Created` on `dryRun=false`):
 
 `newSecurity` marks items whose security the file does not have (PP looks for the ISIN, ticker, WKN and name): booking them creates it from the document's data. Create it before (`instrument.create`, `instrument.createFromSearch`) with the item's ISIN and the import books on that one.
 
-`id` names an item by the content of its document and its position in it, so it stays the same when other files join or leave the batch. `importable` is `false` when PP reports an error for the item, as in its import review (e.g. a booking in USD for an account in EUR; `warnings` has PP's message), and for `sameDocumentAs`. Such items are never booked; naming one in `items`, or an id the documents do not have, is `422` `import-preview-outdated` and imports nothing. A new security is created only when an imported booking needs it.
+A booking goes to an account in its own currency: the one given for it, else the depot's reference account, else the first active account in that currency. `files[].accounts` lists that account for every currency of the document, `null` when there is none. An item's `portfolioUuid` and `accountUuid` say where it goes (`null`: it needs none; an account or depot named by a CSV row comes first). `missingTarget` (`account`, `depot`) marks items without a possible target; they are not `importable`.
+
+`id` names an item by the content of its document and its position in it, so it stays the same when other files join or leave the batch. `importable` is `false` when PP reports an error for the item, as in its import review (`warnings` has PP's message), when `missingTarget` is set, and for `sameDocumentAs`. Such items are never booked; naming one in `items`, or an id the documents do not have, is `422` `import-preview-outdated` and imports nothing. A new security is created only when an imported booking needs it.
 
 `duplicate` marks items PP recognises as already booked (`duplicateReason` is PP's message); they are skipped while `skipDuplicates` is on. A file byte-identical to an earlier file of the same request carries `sameDocumentAs` (the earlier file name, `duplicateReason` "Same document as ...") on every item: those items are `duplicate` and never booked, whatever `skipDuplicates` says.
 
@@ -1833,6 +1847,7 @@ Content-Type: `multipart/form-data`
   - `skipDuplicates`: boolean (default `true`)
   - `items`: optional, comma-separated `items[].id` of a dry run. Imports exactly these, also duplicates, and ignores
     `skipDuplicates`; an empty value imports none; missing means every item
+  - `targets`, `convertToDelivery`, `removeDividends`, `importNotes`: as for PDF
   - `source`: optional audit actor label (default `"csv-import"`)
   - `numberFormat`: optional, `1.234,56` (decimal comma) or `1,234.56` (decimal point); overrides the
     detection below for every amount column. Any other value is `422`.
@@ -1976,8 +1991,8 @@ Response `200`:
 | `attributeType.update` | `id`, `target` (optional: `SECURITY`, `ACCOUNT`, `DEPOT`, `PLAN`), `name`, `columnLabel`. PP's built-in `logo` uses one id for several targets: an id that exists for more than one target needs `target`, else `422` naming the targets |
 | `attributeType.delete` | `id`, `target` (as in update; its values are removed everywhere) |
 | `attributes.set` | `uuid` (security, cash account, depot) or `plan` (name), `values` (type id → value, `null` removes) |
-| `import.pdf` | `files[]` (`filename`, base64 `bytes`), `portfolioUuid`, `accountUuid`, `skipDuplicates` |
-| `import.csv` | `file`, `preset`, `numberFormat`, `language`, `portfolioUuid`, `accountUuid`, `skipDuplicates` |
+| `import.pdf` | `files[]` (`filename`, base64 `bytes`), `portfolioUuid`, `accountUuid`, `skipDuplicates`, `items`, `targets[]`, `convertToDelivery`, `removeDividends`, `importNotes` |
+| `import.csv` | `file`, `preset`, `numberFormat`, `language`, `portfolioUuid`, `accountUuid`, `skipDuplicates`, `items`, `targets[]`, `convertToDelivery`, `removeDividends`, `importNotes` |
 
 Refs are also substituted in object keys, so `attributes.set` can use `{"values": {"$ter": 0.002}}`.
 

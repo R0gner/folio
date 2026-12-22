@@ -1,3 +1,6 @@
+import type { ImportRequestTarget } from '@/api/client';
+import type { ImportFileResult } from '@/api/types';
+
 /**
  * Default target depot/account for an import preview, keyed by the PP extractor label
  * (e.g. "Scalable Capital Bank GmbH"). UI pre-selection only: API/MCP imports always name
@@ -8,9 +11,17 @@
  */
 
 export interface ImportTarget {
-  portfolioUuid: string;
-  accountUuid?: string;
+  /** Undefined: the first depot. */
+  portfolioUuid?: string;
+  /** One per currency; a currency without one goes to the depot's reference account, else to the first in it. */
+  accountUuids: string[];
 }
+
+/** Targets by what they are for: `bank:<extractor label>` or, for a single document, `document:<id>`. */
+export type ImportTargets = Readonly<Record<string, ImportTarget>>;
+
+const bankKey = (label: string | null) => `bank:${label ?? ''}`;
+export const documentKey = (id: string) => `document:${id}`;
 
 interface NamedEntity {
   uuid: string;
@@ -23,8 +34,11 @@ function recallImportTarget(fileId: string, label: string): ImportTarget | null 
   try {
     const raw = localStorage.getItem(storageKey(fileId, label));
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<ImportTarget>;
-    return typeof parsed.portfolioUuid === 'string' ? (parsed as ImportTarget) : null;
+    // Up to 0.3 there was one account for every currency.
+    const parsed = JSON.parse(raw) as { portfolioUuid?: unknown; accountUuid?: unknown; accountUuids?: unknown };
+    if (typeof parsed.portfolioUuid !== 'string') return null;
+    const accounts = Array.isArray(parsed.accountUuids) ? parsed.accountUuids : [parsed.accountUuid];
+    return { portfolioUuid: parsed.portfolioUuid, accountUuids: accounts.filter((a) => typeof a === 'string') };
   } catch {
     return null;
   }
@@ -71,9 +85,75 @@ export function resolveImportTarget<T extends NamedEntity>(
 ): ImportTarget | null {
   const recalled = recallImportTarget(fileId, label);
   if (recalled && portfolios.some((p) => p.uuid === recalled.portfolioUuid)) {
-    const accountStillActive = recalled.accountUuid && accounts.some((a) => a.uuid === recalled.accountUuid);
-    return { portfolioUuid: recalled.portfolioUuid, accountUuid: accountStillActive ? recalled.accountUuid : undefined };
+    return { ...recalled, accountUuids: recalled.accountUuids.filter((uuid) => accounts.some((a) => a.uuid === uuid)) };
   }
   const matched = matchPortfolioByLabel(label, portfolios);
-  return matched ? { portfolioUuid: matched.uuid } : null;
+  return matched ? { portfolioUuid: matched.uuid, accountUuids: [] } : null;
+}
+
+type TargetedFile = Pick<ImportFileResult, 'document' | 'filename' | 'extractorLabel' | 'itemCount' | 'portfolioUuid' | 'accounts'>;
+
+export interface TargetGroup {
+  key: string;
+  bank: string | null;
+  /** The document this target is for alone. */
+  single: boolean;
+  files: TargetedFile[];
+  /** Where the server puts them now. */
+  portfolioUuid: string | null;
+  accounts: ImportFileResult['accounts'];
+}
+
+/** The recognized files by target: one group per bank, plus one for every document with a target of its own. */
+export function targetGroups(files: readonly TargetedFile[], targets: ImportTargets): TargetGroup[] {
+  const groups = new Map<string, TargetGroup>();
+  for (const file of files) {
+    if (file.itemCount === 0) continue;
+    const single = documentKey(file.document) in targets;
+    const key = single ? documentKey(file.document) : bankKey(file.extractorLabel);
+    const group = groups.get(key);
+    if (!group) {
+      groups.set(key, { key, bank: file.extractorLabel, single, files: [file], portfolioUuid: file.portfolioUuid, accounts: file.accounts });
+      continue;
+    }
+    group.files.push(file);
+    const more = file.accounts.filter((a) => !group.accounts.some((b) => b.currency === a.currency));
+    if (more.length > 0) group.accounts = [...group.accounts, ...more];
+  }
+  return [...groups.values()];
+}
+
+/** What a group's files get now, spelled out. */
+export function targetOf(group: TargetGroup): ImportTarget {
+  return {
+    portfolioUuid: group.portfolioUuid ?? undefined,
+    accountUuids: group.accounts.flatMap((a) => (a.accountUuid ? [a.accountUuid] : [])),
+  };
+}
+
+/** Another account for one currency; accounts of the other currencies stay. */
+export function withAccount(group: TargetGroup, currency: string, accountUuid: string): ImportTarget {
+  return targetOf({ ...group, accounts: group.accounts.map((a) => (a.currency === currency ? { currency, accountUuid } : a)) });
+}
+
+/** The targets as the import request takes them. */
+export function toRequestTargets(targets: ImportTargets): ImportRequestTarget[] {
+  return Object.entries(targets).map(([key, target]) => {
+    const [kind, name] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
+    return { document: kind === 'document' ? name : null, bank: kind === 'bank' ? name : null, portfolioUuid: target.portfolioUuid ?? null, accountUuids: target.accountUuids };
+  });
+}
+
+/** What PP's import review offers for all entries at once. */
+export interface ImportOptions {
+  convertToDelivery: boolean;
+  removeDividends: boolean;
+  importNotes: boolean;
+}
+
+export const DEFAULT_IMPORT_OPTIONS: ImportOptions = { convertToDelivery: false, removeDividends: false, importNotes: true };
+
+export function isImportOptions(value: unknown): value is ImportOptions {
+  const v = value as Partial<ImportOptions> | null;
+  return typeof v?.convertToDelivery === 'boolean' && typeof v.removeDividends === 'boolean' && typeof v.importNotes === 'boolean';
 }

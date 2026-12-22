@@ -1776,9 +1776,41 @@
           {
             "name" : "accountUuid",
             "in" : "query",
-            "description" : "Target cash account UUID",
+            "description" : "Target cash account UUID; a booking in another currency goes to an account in that currency",
             "schema" : {
               "type" : "string"
+            }
+          },
+          {
+            "name" : "targets",
+            "in" : "query",
+            "description" : "Targets for single documents or banks, a JSON array of {document|bank, portfolioUuid, accountUuids}",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "convertToDelivery",
+            "in" : "query",
+            "description" : "Book purchases and sales as deliveries, without a cash account (default false)",
+            "schema" : {
+              "type" : "boolean"
+            }
+          },
+          {
+            "name" : "removeDividends",
+            "in" : "query",
+            "description" : "Book a withdrawal of the same amount for every dividend (default false)",
+            "schema" : {
+              "type" : "boolean"
+            }
+          },
+          {
+            "name" : "importNotes",
+            "in" : "query",
+            "description" : "Keep the notes from the documents, such as order numbers (default true)",
+            "schema" : {
+              "type" : "boolean"
             }
           },
           {
@@ -1852,7 +1884,23 @@
                   },
                   "accountUuid" : {
                     "type" : "string",
-                    "description" : "Target cash account UUID"
+                    "description" : "Target cash account UUID; a booking in another currency goes to an account in that currency"
+                  },
+                  "targets" : {
+                    "type" : "string",
+                    "description" : "Targets for single documents or banks, a JSON array of {document|bank, portfolioUuid, accountUuids}"
+                  },
+                  "convertToDelivery" : {
+                    "type" : "boolean",
+                    "description" : "Book purchases and sales as deliveries, without a cash account (default false)"
+                  },
+                  "removeDividends" : {
+                    "type" : "boolean",
+                    "description" : "Book a withdrawal of the same amount for every dividend (default false)"
+                  },
+                  "importNotes" : {
+                    "type" : "boolean",
+                    "description" : "Keep the notes from the documents, such as order numbers (default true)"
                   },
                   "source" : {
                     "type" : "string",
@@ -1977,9 +2025,41 @@
           {
             "name" : "accountUuid",
             "in" : "query",
-            "description" : "Target cash account UUID",
+            "description" : "Target cash account UUID; a booking in another currency goes to an account in that currency",
             "schema" : {
               "type" : "string"
+            }
+          },
+          {
+            "name" : "targets",
+            "in" : "query",
+            "description" : "Targets for single documents or banks, a JSON array of {document|bank, portfolioUuid, accountUuids}",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "convertToDelivery",
+            "in" : "query",
+            "description" : "Book purchases and sales as deliveries, without a cash account (default false)",
+            "schema" : {
+              "type" : "boolean"
+            }
+          },
+          {
+            "name" : "removeDividends",
+            "in" : "query",
+            "description" : "Book a withdrawal of the same amount for every dividend (default false)",
+            "schema" : {
+              "type" : "boolean"
+            }
+          },
+          {
+            "name" : "importNotes",
+            "in" : "query",
+            "description" : "Keep the notes from the documents, such as order numbers (default true)",
+            "schema" : {
+              "type" : "boolean"
             }
           },
           {
@@ -2037,7 +2117,23 @@
                   },
                   "accountUuid" : {
                     "type" : "string",
-                    "description" : "Target cash account UUID"
+                    "description" : "Target cash account UUID; a booking in another currency goes to an account in that currency"
+                  },
+                  "targets" : {
+                    "type" : "string",
+                    "description" : "Targets for single documents or banks, a JSON array of {document|bank, portfolioUuid, accountUuids}"
+                  },
+                  "convertToDelivery" : {
+                    "type" : "boolean",
+                    "description" : "Book purchases and sales as deliveries, without a cash account (default false)"
+                  },
+                  "removeDividends" : {
+                    "type" : "boolean",
+                    "description" : "Book a withdrawal of the same amount for every dividend (default false)"
+                  },
+                  "importNotes" : {
+                    "type" : "boolean",
+                    "description" : "Keep the notes from the documents, such as order numbers (default true)"
                   },
                   "source" : {
                     "type" : "string",
@@ -9264,9 +9360,31 @@
           }
         ]
       },
+      "ImportTargetAccount" : {
+        "type" : "object",
+        "properties" : {
+          "currency" : {
+            "type" : "string"
+          },
+          "accountUuid" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "currency",
+          "accountUuid"
+        ]
+      },
       "ImportedFileSummary" : {
         "type" : "object",
         "properties" : {
+          "document" : {
+            "type" : "string",
+            "description" : "Names the document by its content, for a target of its own"
+          },
           "filename" : {
             "type" : "string"
           },
@@ -9300,15 +9418,32 @@
               "$ref" : "#/components/schemas/ImportProblem"
             },
             "description" : "The same errors with a code and their values, for display"
+          },
+          "portfolioUuid" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "description" : "Depot its bookings go to; null while the file is only analyzed"
+          },
+          "accounts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ImportTargetAccount"
+            },
+            "description" : "Cash account per currency of its bookings"
           }
         },
         "required" : [
+          "document",
           "filename",
           "extractorLabel",
           "csvType",
           "itemCount",
           "errors",
-          "problems"
+          "problems",
+          "portfolioUuid",
+          "accounts"
         ]
       },
       "ImportedItemPreview" : {
@@ -9394,6 +9529,32 @@
             "items" : {
               "type" : "string"
             }
+          },
+          "portfolioUuid" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "description" : "Depot it goes to; null when it needs none"
+          },
+          "accountUuid" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "description" : "Cash account it goes to; null when it needs none"
+          },
+          "missingTarget" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "enum" : [
+              "account",
+              "depot",
+              null
+            ],
+            "description" : "What the portfolio file has none of, so the item cannot be imported: a cash account in its currency, or a depot"
           }
         },
         "required" : [
@@ -9415,7 +9576,10 @@
           "duplicate",
           "duplicateReason",
           "sameDocumentAs",
-          "warnings"
+          "warnings",
+          "portfolioUuid",
+          "accountUuid",
+          "missingTarget"
         ]
       },
       "InstrumentDetail" : {
