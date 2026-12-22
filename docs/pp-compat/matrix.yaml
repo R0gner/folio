@@ -3493,17 +3493,16 @@ features:
     status: done
     since: 0.3.4
   edit:
-    status: open
-    since: null
-  api:
-    status: partial
+    status: done
     since: 0.3.4
-    note: client-filters lesen und als filter verwenden; anlegen und ändern fehlt
+  api:
+    status: done
+    since: 0.3.4
   sources:
   - 'handbuch: en/reference/view/accounts/grouped-accounts.md'
   - 'client: GroupedAccountsListView, EditClientFilterDialog'
   - 'core: PortfolioClientFilter'
-  - 'folio: ClientFilters'
+  - 'folio: ClientFilters, ClientFilterOps'
 - id: FIL-05
   area: FIL
   name: Filter nach Klassifizierung

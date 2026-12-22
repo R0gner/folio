@@ -44,6 +44,7 @@ import { TradesPage } from '@/pages/TradesPage';
 import { TransactionsPage } from '@/pages/TransactionsPage';
 import { WatchlistsPage } from '@/pages/WatchlistsPage';
 import { DataAccountsPage } from '@/pages/maintenance/DataAccountsPage';
+import { DataClientFiltersPage } from '@/pages/maintenance/DataClientFiltersPage';
 import { DataDashboardsPage, NewDashboardPage } from '@/pages/maintenance/DataDashboardsPage';
 import { EditDashboardPage } from '@/pages/maintenance/EditDashboardPage';
 import { DataFilesPage } from '@/pages/maintenance/DataFilesPage';
@@ -208,6 +209,8 @@ function FolioRoutes() {
           <Route path="/data/taxonomies" element={<DataTaxonomiesPage />} />
           <Route path="/data/taxonomies/:target" element={<DataTaxonomiesPage />} />
           <Route path="/data/accounts" element={<DataAccountsPage />} />
+          <Route path="/data/accounts/filters" element={<DataClientFiltersPage />} />
+          <Route path="/data/accounts/filters/:target" element={<DataClientFiltersPage />} />
           <Route path="/data/accounts/:kind/:target" element={<DataAccountsPage />} />
           <Route path="/data/accounts/:target" element={<DataAccountsPage />} />
           <Route path="/quote-sources" element={<Navigate to={settingsPath('quote-sources')} replace />} />

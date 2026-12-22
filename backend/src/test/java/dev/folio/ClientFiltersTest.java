@@ -212,6 +212,93 @@ class ClientFiltersTest {
         }
     }
 
+    @Test
+    void aGroupIsCreatedChangedAndDeletedWithoutChangingItsUuid() throws Exception {
+        try (TestApp app = start()) {
+            Client client = app.registry.require("client-filters").client();
+            String depot = client.getPortfolios().get(1).getUUID();
+            String cash = client.getAccounts().get(0).getUUID();
+            String created = changes(app, """
+                {"changes":[{"op":"clientFilter.create","input":{"name":" ","elements":[
+                  {"uuid":"%s","sharePercent":33.33},{"uuid":"%s","sharePercent":100}]}}]}""".formatted(cash, depot), 200)
+                .get("results").get(0).get("uuid").asText();
+            assertEquals(created + "|Joint Depot, Own Cash|" + depot + "," + cash + ":3333", definition(app, created),
+                "depots first, 100 % left out, the names stand in for an empty name");
+            double half = app.get(FILE + "holdings?asOf=" + TO + "&filter=" + depot).get("totalValue").asDouble() / 2;
+            changes(app, """
+                {"changes":[{"op":"clientFilter.update","input":{"uuid":"%s","name":"Half",
+                  "elements":[{"uuid":"%s","sharePercent":50}]}}]}""".formatted(created, depot), 200);
+            assertEquals(created + "|Half|" + depot + ":5000", definition(app, created));
+            assertEquals(half, app.get(FILE + "holdings?asOf=" + TO + "&filter=" + created).get("totalValue").asDouble(), 2 * CENT);
+            changes(app, """
+                {"changes":[{"op":"clientFilter.delete","input":{"uuid":"%s"}}]}""".formatted(created), 200);
+            assertEquals(5, app.get(FILE + "client-filters").get("filters").size());
+            assertEquals("client-filter-not-found", changes(app, """
+                {"changes":[{"op":"clientFilter.delete","input":{"uuid":"%s"}}]}""".formatted(created), 404).path("code").asText());
+        }
+    }
+
+    @Test
+    void renamingKeepsTheContentsAndDeletedAccountsStay() throws Exception {
+        try (TestApp app = start()) {
+            Client client = app.registry.require("client-filters").client();
+            List<String> before = definitions(client);
+            SavedFilter group = ClientFilters.list(client).get(3);
+            String own = group.portfolios().get(0).getUUID();
+            String gone = group.unknownTokens().get(0);
+            JsonNode unchanged = changes(app, """
+                {"changes":[{"op":"clientFilter.update","input":{"uuid":"%s","name":"%s","elements":[{"uuid":"%s"}]}}]}"""
+                .formatted(group.uuid(), group.name(), own), 200);
+            assertFalse(unchanged.get("changed").asBoolean());
+
+            changes(app, """
+                {"changes":[{"op":"clientFilter.update","input":{"uuid":"%s","name":"Renamed"}}]}""".formatted(group.uuid()), 200);
+            assertEquals(before.get(3).replace("|" + group.name() + "|", "|Renamed|"), definition(app, group.uuid()));
+            String joint = client.getPortfolios().get(1).getUUID();
+            changes(app, """
+                {"changes":[{"op":"clientFilter.update","input":{"uuid":"%s","elements":[{"uuid":"%s"}]}}]}"""
+                .formatted(group.uuid(), joint), 200);
+            assertEquals(group.uuid() + "|Renamed|" + joint + "," + gone, definition(app, group.uuid()));
+        }
+    }
+
+    @Test
+    void groupsKeepTheirContentsWhenReordered() throws Exception {
+        try (TestApp app = start()) {
+            List<String> before = definitions(app.registry.require("client-filters").client());
+            List<String> uuids = before.stream().map(d -> d.substring(0, d.indexOf('|'))).toList();
+            String reorder = "{\"changes\":[{\"op\":\"clientFilter.reorder\",\"input\":{\"uuids\":%s}}]}";
+            changes(app, reorder.formatted(TestApp.JSON.writeValueAsString(uuids.reversed())), 200);
+            assertEquals(before.reversed(), definitions(app.registry.require("client-filters").client()));
+            changes(app, reorder.formatted(TestApp.JSON.writeValueAsString(uuids.subList(1, 5))), 422);
+        }
+    }
+
+    @Test
+    void sharesAndElementsAreChecked() throws Exception {
+        try (TestApp app = start()) {
+            String cash = app.registry.require("client-filters").client().getAccounts().get(0).getUUID();
+            String element = "{\"uuid\":\"" + cash + "\"}";
+            String create = "{\"changes\":[{\"op\":\"clientFilter.create\",\"input\":{\"name\":\"X\",\"elements\":[%s]}}]}";
+            for (String share : List.of("0", "0.001", "33.333", "100.01", "-5")) {
+                changes(app, create.formatted("{\"uuid\":\"" + cash + "\",\"sharePercent\":" + share + "}"), 422);
+            }
+            changes(app, create.formatted(""), 422);
+            changes(app, create.formatted(element + "," + element), 422);
+            changes(app, create.formatted("{\"uuid\":\"gone\"}"), 404);
+            assertEquals(5, app.get(FILE + "client-filters").get("filters").size());
+        }
+    }
+
+    private static JsonNode changes(TestApp app, String body, int status) throws Exception {
+        return app.json("POST", FILE + "changes", body, status);
+    }
+
+    private static String definition(TestApp app, String uuid) throws Exception {
+        return definitions(app.registry.require("client-filters").client()).stream()
+            .filter(d -> d.startsWith(uuid + "|")).findFirst().orElseThrow();
+    }
+
     private static List<String> definitions(Client client) {
         return client.getSettings().getConfigurationSet(ClientFilters.KEY).getConfigurations()
             .map(c -> c.getUUID() + "|" + c.getName() + "|" + c.getData()).toList();

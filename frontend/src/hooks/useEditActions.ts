@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Landmark, Pencil, Plus, SlidersHorizontal, Wallet } from 'lucide-react';
+import { Landmark, Layers, Pencil, Plus, SlidersHorizontal, Wallet } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { PageAction } from '@/lib/pageActions';
-import { dataAccountPath, dataDashboardPath, dataSecurityPath, dataTaxonomyPath, dataTransactionPath, newDashboardPath } from '@/lib/routes';
+import { dataAccountPath, dataClientFilterPath, dataDashboardPath, dataSecurityPath, dataTaxonomyPath, dataTransactionPath, newDashboardPath } from '@/lib/routes';
 import { useAccountsQuery, useCanWrite } from './useQueries';
 
 /**
@@ -88,6 +88,13 @@ export function useEditActions(context: EditContext): readonly PageAction[] {
           label: t('data.accounts.manage'),
           icon: SlidersHorizontal,
           onSelect: () => navigate(dataAccountPath()),
+        });
+        items.push({
+          group: 'item',
+          id: 'manage-groups',
+          label: t('data.groups.manage'),
+          icon: Layers,
+          onSelect: () => navigate(dataClientFilterPath()),
         });
         items.push(
           { id: 'new-account', label: t('data.accounts.newAccount'), icon: Wallet, onSelect: () => navigate(dataAccountPath('new-account')) },
