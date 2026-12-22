@@ -10,6 +10,7 @@ import { useOpenAccount } from '@/hooks/useAppNavigation';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useDividendsQuery } from '@/hooks/useQueries';
 import { byNumber, byText, useSortState, useSortedRows, type Comparator } from '@/hooks/useSort';
+import { accountPath } from '@/lib/routes';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate } from '@/lib/format';
 
@@ -172,6 +173,7 @@ export function EarningsByAccountSection() {
           renderMobileRow={renderMobileRow}
           sort={sort}
           rowType="aggregate"
+          getRowHref={(acc) => accountPath(acc.accountUuid)}
           onRowClick={(acc) => openAccount(acc.accountUuid)}
           getRowAriaLabel={(acc) => acc.name}
           emptyTitle={t('dividends.empty')}

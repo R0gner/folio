@@ -9,6 +9,7 @@ import { ListSkeleton, QueryState } from '@/components/ui/QueryState';
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useContributorsQuery } from '@/hooks/useQueries';
+import { securityPath } from '@/lib/routes';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatPercent } from '@/lib/format';
 
@@ -124,6 +125,7 @@ export function ContributorList({
           columns={columns}
           getRowKey={(c) => c.securityUuid}
           rowType="object"
+          getRowHref={(c) => securityPath(c.securityUuid)}
           onRowClick={(c) => openSecurity(c.securityUuid)}
           getRowAriaLabel={(c) => c.name}
           compact

@@ -25,6 +25,7 @@ import { useShareImage } from '@/hooks/usePageActions';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useHoldingsQuery, usePrefetchSecurity } from '@/hooks/useQueries';
 import { byNumber, byText, sortRows, useSortState, type Comparator } from '@/hooks/useSort';
+import { accountPath, securityPath } from '@/lib/routes';
 import { cn } from '@/lib/cn';
 import { isIsoDate, todayIsoDate } from '@/lib/dates';
 import { formatCurrency, formatPercent, formatPrice, formatShares } from '@/lib/format';
@@ -570,6 +571,13 @@ export function HoldingsPage() {
                   renderMobileRow={renderMobileRow}
                   sort={sort}
                   rowType="object"
+                  getRowHref={(row) =>
+                    row.kind === 'cash'
+                      ? accountPath(row.item.accountUuid)
+                      : row.kind === 'security'
+                        ? securityPath(row.item.securityUuid)
+                        : undefined
+                  }
                   onRowClick={(row) => {
                     if (row.kind === 'cash') openAccount(row.item.accountUuid);
                     else if (row.kind === 'security') openSecurity(row.item.securityUuid);

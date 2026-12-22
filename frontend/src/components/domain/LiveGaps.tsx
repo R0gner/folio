@@ -8,7 +8,7 @@ import { BottomSheet } from '@/components/ui/Dialog';
 import { PagedList } from '@/components/ui/PagedList';
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
 import { useCanWrite } from '@/hooks/useQueries';
-import { dataSecurityPath, settingsPath } from '@/lib/routes';
+import { dataSecurityPath, securityPath, settingsPath } from '@/lib/routes';
 
 /** Securities without a live quote, each with the reason. A row opens where its quote sources are set. */
 export function LiveGapList({ gaps, onOpen }: { gaps: readonly LiveGap[]; onOpen?: () => void }) {
@@ -29,6 +29,7 @@ export function LiveGapList({ gaps, onOpen }: { gaps: readonly LiveGap[]; onOpen
       columns={columns}
       getRowKey={(g) => g.securityUuid}
       rowType="object"
+      getRowHref={(g) => (canWrite ? dataSecurityPath(g.securityUuid, 'quotes') : securityPath(g.securityUuid))}
       onRowClick={(g) => {
         onOpen?.();
         if (canWrite) navigate(dataSecurityPath(g.securityUuid, 'quotes'));

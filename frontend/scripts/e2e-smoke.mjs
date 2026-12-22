@@ -953,7 +953,7 @@ async function checkTheme(browser, baseUrl, fileId, security) {
 
 /**
  * Holdings grouped by a classification, chosen like a user does, on all three layouts: a category folds and keeps
- * its subtotal, the choice survives a reload, a search opens a folded category, nothing scrolls sideways.
+ * its subtotal, the choice survives a reload, a search opens a folded category, nothing scrolls sideways. On desktop a row also opens in a new tab, as a link does.
  */
 async function checkGroupedHoldings(browser, baseUrl, fileId) {
   const combo = async (name, viewport) => {
@@ -992,7 +992,21 @@ async function checkGroupedHoldings(browser, baseUrl, fileId) {
       if (wide) problems.push('scrolls sideways');
       if (phone) await main.getByRole('button', { name: 'Search', exact: true }).click();
       await main.getByRole('searchbox').fill(first);
-      await positions.filter({ hasText: first }).first().waitFor();
+      const row = positions.filter({ hasText: first }).first();
+      await row.waitFor();
+      if (name === 'desktop') {
+        const ways = {
+          'Ctrl+click': () => row.click({ modifiers: ['Control'] }),
+          'middle click': () => row.click({ button: 'middle' }),
+          'Ctrl+Enter': () => row.press('Control+Enter'),
+        };
+        for (const [way, act] of Object.entries(ways)) {
+          const [tab] = await Promise.all([context.waitForEvent('page', { timeout: 5000 }), act()]);
+          await tab.waitForURL(/\/(securities|accounts)\/[^/]+$/, { waitUntil: 'commit' });
+          await tab.close();
+          if (new URL(page.url()).pathname !== '/holdings') problems.push(`${way} on a row leaves the list`);
+        }
+      }
     } catch (e) {
       problems.push(`grouped holdings: ${e instanceof Error ? e.message : String(e)}`);
     }

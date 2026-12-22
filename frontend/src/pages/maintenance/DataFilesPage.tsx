@@ -124,6 +124,7 @@ function FileList({
       rows={rows}
       rowType="object"
       getRowKey={(f) => f.id}
+      getRowHref={(f) => dataFilePath(f.id)}
       onRowClick={(f) => onSelect(f.id)}
       getRowAriaLabel={(f) => `${f.name} ${f.baseCurrency}`}
       getRowClassName={(f) => (f.id === selected ? 'bg-accent/10' : undefined)}

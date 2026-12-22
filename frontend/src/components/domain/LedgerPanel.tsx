@@ -16,6 +16,7 @@ import { useOpenSecurity } from '@/hooks/useAppNavigation';
 import { usePagedRows, type Pagination } from '@/hooks/usePagedRows';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useInfiniteLedgerQuery } from '@/hooks/useQueries';
+import { securityPath } from '@/lib/routes';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate, formatPercent, formatPrice, formatShares, formatSignedShares } from '@/lib/format';
 import { shareCountText } from '@/lib/shareCount';
@@ -160,6 +161,7 @@ function PositionsSection({ ledger }: { ledger: LedgerResponse }) {
         columns={columns}
         getRowKey={(p) => p.securityUuid}
         rowType="object"
+        getRowHref={(p) => securityPath(p.securityUuid)}
         onRowClick={(p) => openSecurity(p.securityUuid)}
         getRowAriaLabel={(p) => p.name}
         compact

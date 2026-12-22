@@ -1297,7 +1297,7 @@ function PatternsTab({
           {...(rowType === 'display'
             ? { rowType }
             : {
-                rowType,
+                ...(rowType === 'event' ? { rowType } : { rowType, getRowHref: () => '/dev/components' }),
                 onRowClick: (r: SampleRow) => (rowType === 'event' ? setSheetRow(r) : undefined),
                 getRowAriaLabel: (r: SampleRow) => r.name,
               })}

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { rowHandlers } from '@/lib/rowLink';
 
 /**
  * Keyboard focus of a clickable row (desktop and phone): an accent outline inside the row. Outline,
@@ -79,6 +80,8 @@ export interface DataTableProps<T> {
   sortDir?: 'asc' | 'desc';
   onSort?: (sortKey: string) => void;
   onRowClick?: (row: T) => void;
+  /** The page a row leads to, for a new tab. */
+  getRowHref?: (row: T) => string | undefined;
   /** Rows without a target stay static. */
   isRowClickable?: (row: T) => boolean;
   /** Rows heading a group (see `PagedListProps.groups`). */
@@ -110,6 +113,7 @@ export function DataTable<T>({
   sortDir = 'desc',
   onSort,
   onRowClick,
+  getRowHref,
   isRowClickable,
   groups,
   getRowAriaLabel,
@@ -197,18 +201,8 @@ export function DataTable<T>({
               return (
                 <tr
                   key={getRowKey(row)}
-                  onClick={clickable ? press : undefined}
+                  {...(clickable && rowHandlers(isGroup ? undefined : getRowHref?.(row), press))}
                   onPointerDown={clickable && !isGroup && onRowPointerDown ? () => onRowPointerDown(row) : undefined}
-                  onKeyDown={
-                    clickable
-                      ? (e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            press();
-                          }
-                        }
-                      : undefined
-                  }
                   tabIndex={clickable ? 0 : undefined}
                   role={clickable ? (isGroup ? 'button' : rowRole) : undefined}
                   aria-expanded={toggle && open}

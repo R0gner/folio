@@ -116,6 +116,7 @@ function PlanList({ plans, emptyTitle }: { plans: readonly PlanOverviewItem[]; e
       columns={columns}
       rowType="object"
       getRowKey={({ plan }) => plan.name}
+      getRowHref={({ plan }) => planPath(plan.name)}
       onRowClick={({ plan }) => navigate(planPath(plan.name))}
       getRowAriaLabel={({ plan }) =>
         [plan.name, planInterval(plan, t), formatCurrency(plan.amount, plan.currency, locale)].join(' ')
