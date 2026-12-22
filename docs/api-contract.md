@@ -788,6 +788,8 @@ Query params: `filter`, `from`, `to`, `currency`.
 }
 ```
 
+`byMonth`, `byQuarter` and `byYear` run without gaps from the first to the last period with a booking: a period without one is listed with zeros. The same holds for fees and taxes.
+
 ### `GET /api/v1/files/{id}/fees` and `GET /api/v1/files/{id}/taxes`
 Query params: `filter`, `from`, `to`, `currency`.
 
