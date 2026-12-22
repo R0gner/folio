@@ -180,7 +180,9 @@ public final class InstrumentReports {
                 ReportSupport.taxes(tx),
                 owner.portfolioName(),
                 owner.accountName(),
-                blankToNull(tx.getNote())
+                blankToNull(tx.getNote()),
+                ReportSupport.exDate(tx),
+                blankToNull(tx.getSource())
             ));
         }
         txs.sort(Comparator.comparing(InstrumentTransaction::dateTime).reversed());

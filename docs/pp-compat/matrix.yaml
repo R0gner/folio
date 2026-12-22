@@ -1419,13 +1419,15 @@ features:
   view:
     status: done
     since: 0.1.0
+    note: Ex-Tag im Buchungsdetail (0.4.0)
   edit:
     status: done
     since: 0.3.0
+    note: Ex-Tag in der Maske (0.4.0)
   api:
     status: partial
     since: 0.1.0
-    note: lesbar per /transactions und /dividends; Schreiben ohne Ex-Tag und Bestandsvorbelegung
+    note: lesbar per /transactions und /dividends; Ex-Tag lesbar und schreibbar (exDate, 0.4.0); Stück werden nicht aus dem Bestand vorbelegt
   sources:
   - 'handbuch: en/reference/transaction/dividend.md'
   - 'client: AccountTransactionModel'
@@ -1476,9 +1478,12 @@ features:
     status: done
     since: 0.3.0
   api:
-    status: partial
-    since: 0.1.0
-    note: 'lesbar per /transactions; Schreiben: FEE_REFUND abgelehnt, Fremdwährungs-Wertpapier scheitert'
+    status: done
+    since: 0.4.0
+    note: lesbar per /transactions, anlegbar auch mit Fremdwährungs-Wertpapier (fxRate); FEE_REFUND gilt als FEES_REFUND
+    history:
+    - v: 0.1.0
+      status: partial
   sources:
   - 'handbuch: en/reference/transaction/fees-taxes.md'
   - 'client: AccountTransactionDialog'
@@ -1642,16 +1647,23 @@ features:
   weight: 2
   pp_since: '0.56'
   view:
-    status: partial
-    since: 0.1.0
-    note: Notiz in Buchungsliste (ab 0.1.0), Kontoauszug (0.2.7) und Buchungsdetail (0.2.8); PP-Quelle (Dateiname) wird nicht gezeigt
+    status: done
+    since: 0.4.0
+    note: Notiz in Buchungsliste (ab 0.1.0), Kontoauszug (0.2.7) und Buchungsdetail (0.2.8); Quelle (Dateiname) im Buchungsdetail (0.4.0)
+    history:
+    - v: 0.1.0
+      status: partial
   edit:
     status: done
     since: 0.3.0
+    note: Notiz in der Maske; Quelle bleibt beim Bearbeiten erhalten und ist nur per API änderbar
   api:
-    status: partial
-    since: 0.1.0
-    note: Notiz lesbar (0.1.0) und schreibbar; PP-Quelle weder lesbar noch erhalten
+    status: done
+    since: 0.4.0
+    note: Notiz und Quelle (bookingSource) lesbar und schreibbar
+    history:
+    - v: 0.1.0
+      status: partial
   sources:
   - 'handbuch: en/reference/view/accounts/all-transactions.md'
   - 'client: TransactionsViewer'

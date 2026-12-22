@@ -461,6 +461,17 @@ class McpAndImportTest {
                 if ("NL0011683594".equals(i.path("isin").asText())) copies++;
             }
             assertEquals(1, copies, instruments.body());
+
+            // The booking names the uploaded document, not the temporary text file PP read.
+            HttpResponse<String> bookings = http.send(
+                HttpRequest.newBuilder(URI.create(app.baseUrl() + "/api/v1/files/sample/transactions?limit=500")).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+            long named = 0;
+            for (JsonNode t : JSON.readTree(bookings.body()).get("transactions")) {
+                if ("NL0011683594".equals(t.path("securityIsin").asText())
+                    && first.get("filename").asText().equals(t.path("bookingSource").asText())) named++;
+            }
+            assertEquals(1, named, bookings.body());
         }
     }
 

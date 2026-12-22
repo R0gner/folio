@@ -82,7 +82,9 @@ public final class CoreModels {
         @Nullable String counterpartyUuid,
         @Nullable String counterpartyName,
         @Nullable String note,
-        @Nullable String externalId
+        @Nullable String externalId,
+        @Doc("Ex-dividend date of a dividend.") @Nullable LocalDate exDate,
+        @Doc("Where the booking comes from, e.g. the imported file (PP's 'source').") @Nullable String bookingSource
     ) {}
 
     public record PortfolioItem(
@@ -603,7 +605,9 @@ public final class CoreModels {
         double taxes,
         @Nullable String portfolioName,
         @Nullable String accountName,
-        @Nullable String note
+        @Nullable String note,
+        @Doc("Ex-dividend date of a dividend.") @Nullable LocalDate exDate,
+        @Doc("Where the booking comes from, e.g. the imported file (PP's 'source').") @Nullable String bookingSource
     ) {}
 
     public record DividendsReport(
@@ -1009,7 +1013,9 @@ public final class CoreModels {
         Double fxRate,
         @Nullable String crossTransactionUuid,
         @Nullable String counterpartyUuid,
-        @Nullable String counterpartyName
+        @Nullable String counterpartyName,
+        @Doc("Ex-dividend date of a dividend.") @Nullable LocalDate exDate,
+        @Doc("Where the booking comes from, e.g. the imported file (PP's 'source').") @Nullable String bookingSource
     ) {}
 
     public record QuoteRefreshCoreResult(

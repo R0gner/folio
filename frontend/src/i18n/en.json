@@ -667,6 +667,7 @@
     }
   },
   "transactions": {
+    "exDate": "Ex-date",
     "title": "Transactions",
     "searchPlaceholder": "Search security, account, or note…",
     "fullAmounts": "Transactions show their full amount, even though the group counts only a share.",
@@ -1083,6 +1084,8 @@
       "end": "End",
       "eventType": "Type",
       "firstDate": "First price",
+      "bookingSource": "Source",
+      "exDate": "Ex-date",
       "fromAccount": "From account",
       "lastDate": "Last price",
       "ratio": "Ratio",
@@ -1174,7 +1177,8 @@
     "amountReporting": "Amount (reporting currency)",
     "price": "Price",
     "counterparty": "Counterparty",
-    "note": "Note"
+    "note": "Note",
+    "source": "Source"
   },
   "watchlists": {
     "title": "Watchlist",

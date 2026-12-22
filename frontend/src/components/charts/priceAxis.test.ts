@@ -17,7 +17,7 @@ function tx(overrides: Partial<InstrumentTransaction> & Pick<InstrumentTransacti
     taxes: 0,
     portfolioName: 'Depot',
     accountName: 'Cash',
-    note: null,
+    note: null, exDate: null, bookingSource: null,
     ...overrides,
   };
 }

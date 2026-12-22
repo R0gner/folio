@@ -50,6 +50,7 @@ import name.abuchen.portfolio.model.BuySellEntry;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.PortfolioTransaction;
+import name.abuchen.portfolio.model.CrossEntry;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.Transaction;
 import org.eclipse.core.runtime.NullProgressMonitor;
@@ -158,6 +159,9 @@ public class PortfolioImportAdapter {
                 if (own) {
                     if (!(item instanceof Extractor.SecurityItem)) count++;
                     if (label == null) label = entry.getKey().getLabel();
+                    // PP stores the name of the file it read; here that is a temporary text file.
+                    if (item.getSubject() instanceof Transaction tx) tx.setSource(name);
+                    else if (item.getSubject() instanceof CrossEntry cross) cross.setSource(name);
                 }
                 records.add(new ExtractedRecord(own ? name : source != null ? source : "document.pdf", item));
             }

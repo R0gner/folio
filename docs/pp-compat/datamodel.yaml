@@ -62,9 +62,9 @@ entities:
     - {field: security, read: true, write: true}
     - {field: shares, read: true, write: true}
     - {field: note, read: true, write: true, note: "externalId wird als [ref:…] in note gespeichert"}
-    - {field: source, read: false, write: false, note: "Importquelle (Dateiname) nicht exponiert"}
+    - {field: source, read: true, write: true, note: "bookingSource"}
     - {field: units, read: true, write: true, note: "nur Summen fees/taxes + fxRate, keine Einzel-Units"}
-    - {field: exDate, read: false, write: false}
+    - {field: exDate, read: true, write: true}
   PortfolioTransaction:
     - {field: type, read: true, write: true}
     - {field: dateTime, read: true, write: true}
@@ -73,7 +73,7 @@ entities:
     - {field: security, read: true, write: true}
     - {field: shares, read: true, write: true}
     - {field: note, read: true, write: true}
-    - {field: source, read: false, write: false}
+    - {field: source, read: true, write: true, note: "bookingSource"}
     - {field: units, read: true, write: true, note: "nur Summen fees/taxes + fxRate"}
   Transaction.Unit:
     - {field: type, read: false, write: false, note: "nur aggregiert"}

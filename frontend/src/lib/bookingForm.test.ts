@@ -50,7 +50,7 @@ describe('trade math like PP', () => {
 const draft: TransactionDraft = {
   fileId: 'f', uuid: 'u', type: 'BUY', date: '2026-04-01' as TransactionDraft['date'], time: '09:31', amount: 1002,
   currency: 'EUR', shares: 4, fees: 2, taxes: null, fxRate: null, securityUuid: 's', portfolioUuid: 'p',
-  toPortfolioUuid: null, accountUuid: 'a', fromAccountUuid: null, toAccountUuid: null, externalId: 'x', note: null,
+  toPortfolioUuid: null, accountUuid: 'a', fromAccountUuid: null, toAccountUuid: null, externalId: 'x', note: null, exDate: null,
 };
 
 test('a stored buy round-trips through the form', () => {
@@ -66,6 +66,14 @@ test('a stored buy round-trips through the form', () => {
       portfolioUuid: 'p', accountUuid: 'a', shares: 4, fees: 2, taxes: 0, fxRate: 0,
     },
   });
+});
+
+test('the ex-date of a dividend is kept, cleared and left out when a new booking has none', () => {
+  const v = fromDraft({ ...draft, type: 'DIVIDENDS', portfolioUuid: null, exDate: '2026-03-28' as TransactionDraft['date'] }, 'de');
+  expect(toChanges(v, 'de', 'u')[0]?.input).toMatchObject({ exDate: '2026-03-28' });
+  expect(toChanges({ ...v, exDate: '' }, 'de', 'u')[0]?.input).toMatchObject({ exDate: '' });
+  const created = toChanges({ ...v, exDate: '' }, 'de')[0]?.input as { transactions: object[] };
+  expect(created.transactions[0]).not.toHaveProperty('exDate');
 });
 
 test('a new deposit needs account and amount only', () => {

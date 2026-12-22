@@ -3,6 +3,7 @@ package dev.folio.core.report;
 import static dev.folio.core.PpNumberUtil.round2;
 
 import dev.folio.core.PpNumberUtil;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.AccountTransaction;
@@ -51,6 +52,11 @@ final class ReportSupport {
      */
     static SecurityPrice quoteOrNull(SecurityPrice price) {
         return price != null && price.getValue() != 0L ? price : null;
+    }
+
+    /** Ex-dividend date stored on a dividend, else null. */
+    static LocalDate exDate(Transaction tx) {
+        return tx instanceof AccountTransaction at && at.getExDate() != null ? at.getExDate().toLocalDate() : null;
     }
 
     static double cashValue(ClientSnapshot snapshot) {
