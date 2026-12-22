@@ -81,6 +81,14 @@ describe('formatPercent / formatIrr', () => {
   });
 });
 
+test('a value that rounds to zero has no minus sign', () => {
+  expect(formatPercent(-0.0004, 'en', { isRatio: true, fractionDigits: 1 })).toBe('0.0%');
+  expect(formatPercent(-0.0004, 'en', { isRatio: true, fractionDigits: 1, signed: true })).toBe('0.0%');
+  expect(formatPercent(-0.004, 'en', { isRatio: true, fractionDigits: 1 })).toBe('-0.4%');
+  expect(formatCurrency(-0.001, 'EUR', 'en')).toBe('€0.00');
+  expect(formatShares(-0, 'en')).toBe('0');
+});
+
 describe('formatCompactAxis', () => {
   const ticks = (locale: 'en' | 'de', values: number[]) => values.map((v) => plain(formatCompactAxis(v, 'EUR', locale)));
   test('en', () => {

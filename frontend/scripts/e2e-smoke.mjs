@@ -794,7 +794,9 @@ async function checkMaskDetailHeaders(browser, baseUrl, fileId, maskRoutes) {
       let quiet = 0;
       await waitUntil(
         async () => {
-          quiet = pending === 0 && !(await page.locator('[aria-busy="true"]').count()) ? quiet + 1 : 0;
+          // No request is pending either while the page's own chunk still loads, so wait for its title as well.
+          const drawn = (await page.locator('#folio-main [data-page-title]').count()) > 0;
+          quiet = drawn && pending === 0 && !(await page.locator('[aria-busy="true"]').count()) ? quiet + 1 : 0;
           return quiet >= 3;
         },
         { timeout: 10_000, interval: 50, label: 'mask detail route to settle' },

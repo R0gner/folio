@@ -6,7 +6,7 @@ import { ListSkeleton, QueryState } from '@/components/ui/QueryState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useMonthlyReturnsQuery } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
-import { formatMonthName, formatPercent, type SupportedLocale } from '@/lib/format';
+import { formatPercent, formatShortMonth, type SupportedLocale } from '@/lib/format';
 
 type YearReturns = MonthlyReturnsResponse['years'][number];
 const MONTHS = Array.from({ length: 12 }, (_, i) => i);
@@ -66,7 +66,7 @@ function Heatmap({ years, stale }: { years: YearReturns[]; stale: boolean }) {
             </th>
             {MONTHS.map((month) => (
               <th key={month} role="columnheader" scope="col" className="pb-1 text-center text-xs font-medium text-fg-muted">
-                {formatMonthName(month, locale)}
+                {formatShortMonth(month + 1, locale)}
               </th>
             ))}
             <th role="columnheader" scope="col" className="w-18 pb-1 text-right text-xs font-medium text-fg-muted">
@@ -97,8 +97,8 @@ function Heatmap({ years, stale }: { years: YearReturns[]; stale: boolean }) {
                     value === 0 && 'bg-surface-subtle',
                   )}
                 >
-                  <span className="block text-[11px] text-fg-muted @[41rem]:hidden" aria-hidden="true">
-                    {formatMonthName(month, locale)}
+                  <span className="block text-[11px] text-fg/80 @[41rem]:hidden" aria-hidden="true">
+                    {formatShortMonth(month + 1, locale)}
                   </span>
                   {value === null ? '—' : cellPercent(value, locale)}
                 </td>
