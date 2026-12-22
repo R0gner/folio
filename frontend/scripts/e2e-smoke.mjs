@@ -828,6 +828,68 @@ async function checkShareImage(browser, baseUrl, fileId, shareRoutes) {
 }
 
 /**
+ * The theme follows the device until the user chooses one: right before the app's code runs (no flash), live on
+ * an open page with its charts and an open shared image, and a choice from the ⋯ menu wins and survives a reload.
+ */
+async function checkTheme(browser, baseUrl, fileId, security) {
+  const combo = async (name, viewport) => {
+    const phone = name === 'phone';
+    const context = await browser.newContext({ viewport, isMobile: phone, hasTouch: phone, locale: 'en-US', colorScheme: 'dark', reducedMotion: 'reduce' });
+    await context.addInitScript((f) => localStorage.setItem('folio.fileId', f), fileId);
+    const page = await context.newPage();
+    page.setDefaultTimeout(5000);
+    const settle = settler(page);
+    const problems = [];
+    const BAR = { dark: '#0b0c0f', light: '#fbfbfa' };
+    const shown = () =>
+      page.evaluate(() => ({ theme: document.documentElement.className, bar: document.querySelector('meta[name="theme-color"]').content }));
+    const expectTheme = (theme, when) =>
+      waitUntil(async () => JSON.stringify(await shown()) === JSON.stringify({ theme, bar: BAR[theme] }), { timeout: 3000, interval: 30, label: `${theme} ${when}` });
+    // Without the app's code only the inline script in index.html can set the theme.
+    const expectFirstPaint = async (theme, when) => {
+      await page.route('**/assets/*.js', (r) => r.abort());
+      await page.reload({ waitUntil: 'load' });
+      await expectTheme(theme, `before the first paint, ${when}`);
+      await page.unroute('**/assets/*.js');
+      await page.reload({ waitUntil: 'load' });
+      await settle('[aria-busy="true"]');
+      await expectTheme(theme, `after loading, ${when}`);
+    };
+    try {
+      await page.goto(baseUrl + (security ? `/securities/${security}` : '/'), { waitUntil: 'load' });
+      await expectFirstPaint('dark', 'new user on a dark device');
+      await page.emulateMedia({ colorScheme: 'light' });
+      await expectTheme('light', 'when the device turns light');
+      await expectFirstPaint('light', 'new user on a light device');
+
+      const sheet = security ? await openShareImage(page, phone) : null;
+      if (sheet) {
+        const pixels = () =>
+          page.evaluate(() => [...document.querySelectorAll('#folio-main canvas')].map((c) => c.toDataURL()).join());
+        const [chart, image] = [await pixels(), await sheet.locator('img').getAttribute('src')];
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await waitUntil(async () => (await pixels()) !== chart, { timeout: 3000, interval: 50, label: 'the chart in the new theme' });
+        await waitUntil(async () => (await sheet.locator('img').getAttribute('src')) !== image, { timeout: 3000, interval: 50, label: 'the shared image in the new theme' });
+        await page.keyboard.press('Escape');
+        await sheet.waitFor({ state: 'detached' });
+        await page.emulateMedia({ colorScheme: 'light' });
+      }
+
+      await page.locator('header').getByRole('button', { name: phone ? 'More' : 'Actions', exact: true }).click();
+      await page.locator('[data-action="theme"]').click();
+      await page.getByRole('radio', { name: 'Dark' }).check();
+      await expectTheme('dark', 'chosen on a light device');
+      await expectFirstPaint('dark', 'chosen on a light device');
+    } catch (e) {
+      problems.push(`theme: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    await context.close();
+    return { route: '/settings', combo: `${name} theme`, problems, violations: [] };
+  };
+  return Promise.all([combo('phone', VIEWPORTS.phone), combo('desktop', VIEWPORTS.desktop)]);
+}
+
+/**
  * Holdings grouped by a classification, chosen like a user does, on all three layouts: a category folds and keeps
  * its subtotal, the choice survives a reload, a search opens a folded category, nothing scrolls sideways.
  */
@@ -1204,6 +1266,7 @@ try {
       checkShareImage(browser, baseUrl, fileId, security ? routeList.filter(isShared) : []),
       checkTabletShell(browser, baseUrl, fileId, routeList.filter((r) => NAV.includes(r))),
       security && category && routeList.includes('/holdings') ? checkGroupedHoldings(browser, baseUrl, fileId) : [],
+      routeList.includes('/settings') ? checkTheme(browser, baseUrl, fileId, security) : [],
       wizard ? checkNewSecurity(browser, baseUrl, fileId, security) : [],
       dashboard && routeList.includes(`/data/dashboards/edit/${dashboard}`) ? checkDashboardEditor(browser, baseUrl, fileId, dashboard) : [],
     ]);

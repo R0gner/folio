@@ -1,15 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
 import type { PortfolioFileSummary, TaxonomyDetail, Timeframe } from '@/api/types';
 import { useAuth } from '@/hooks/useAuth';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import {
   PortfolioContext,
   pickSmartDefaultTaxonomy,
   timeframeToDateRange,
   type PortfolioContextValue,
+  type ThemeChoice,
   type ThemeMode,
 } from '@/hooks/usePortfolioContext';
 import { setAppLanguage } from '@/i18n';
@@ -20,14 +22,14 @@ import { displayLocale, type SupportedLocale } from '@/lib/format';
 const THEME_STORAGE_KEY = 'folio.theme';
 const FILE_STORAGE_KEY = 'folio.fileId';
 
-function getInitialTheme(): ThemeMode {
+function savedThemeChoice(): ThemeChoice {
   try {
     const saved = localStorage.getItem(THEME_STORAGE_KEY);
     if (saved === 'dark' || saved === 'light') return saved;
   } catch {
     // ignore
   }
-  return 'dark';
+  return 'system';
 }
 
 function loadSavedTaxonomyId(fileId: string | null): string | null {
@@ -112,7 +114,9 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     },
     [setDayView, setStoredTimeframe],
   );
-  const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
+  const [themeChoice, setThemeChoiceState] = useState<ThemeChoice>(savedThemeChoice);
+  const deviceDark = useMediaQuery('(prefers-color-scheme: dark)');
+  const theme: ThemeMode = themeChoice === 'system' ? (deviceDark ? 'dark' : 'light') : themeChoice;
   const [taxonomyByFile, setTaxonomyByFile] = useState<Record<string, string>>({});
   const [detailTitle, setDetailTitle] = useState<string | null>(null);
   const [largeTitleInView, setLargeTitleInView] = useState<boolean | null>(null);
@@ -126,7 +130,8 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   });
   const locale = displayLocale(language, amountsHidden);
 
-  useEffect(() => {
+  // Same rule as the inline script in index.html, which runs before the first paint.
+  useLayoutEffect(() => {
     const root = document.documentElement;
     if (theme === 'dark') {
       root.classList.add('dark');
@@ -139,15 +144,15 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     if (metaTheme) {
       metaTheme.setAttribute('content', theme === 'dark' ? '#0b0c0f' : '#fbfbfa');
     }
+  }, [theme]);
+
+  const setThemeChoice = useCallback((choice: ThemeChoice) => {
+    setThemeChoiceState(choice);
     try {
-      localStorage.setItem(THEME_STORAGE_KEY, theme);
+      localStorage.setItem(THEME_STORAGE_KEY, choice);
     } catch {
       // ignore
     }
-  }, [theme]);
-
-  const toggleTheme = useCallback(() => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   }, []);
 
   const setLocale = useCallback((lang: SupportedLocale) => {
@@ -329,7 +334,8 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       scrolledSectionTitle,
       setScrolledSectionTitle,
       theme,
-      toggleTheme,
+      themeChoice,
+      setThemeChoice,
       language,
       locale,
       amountsHidden,
@@ -361,7 +367,8 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       largeTitleInView,
       scrolledSectionTitle,
       theme,
-      toggleTheme,
+      themeChoice,
+      setThemeChoice,
       language,
       locale,
       amountsHidden,

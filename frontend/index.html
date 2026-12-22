@@ -13,13 +13,19 @@
     />
     <meta name="theme-color" content="#0b0c0f" />
     <script>
-      // Apply the saved theme before the first paint (PortfolioProvider keeps it in sync afterwards).
-      try {
-        if (localStorage.getItem('folio.theme') === 'light') {
+      // Apply the theme before the first paint (PortfolioProvider keeps it in sync afterwards): the saved
+      // choice, else the device's.
+      (function () {
+        var theme = null;
+        try {
+          theme = localStorage.getItem('folio.theme');
+        } catch (e) {}
+        if (theme !== 'light' && theme !== 'dark') theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        if (theme === 'light') {
           document.documentElement.classList.replace('dark', 'light');
           document.querySelector('meta[name="theme-color"]').setAttribute('content', '#fbfbfa');
         }
-      } catch (e) {}
+      })();
     </script>
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />

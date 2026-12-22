@@ -1,10 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useMatch, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ChevronDown, Download, EllipsisVertical, Eye, EyeOff, Menu, PanelLeftClose, PanelLeftOpen, Share2, X } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Download, EllipsisVertical, Eye, EyeOff, Menu, PanelLeftClose, PanelLeftOpen, Share2, SunMoon, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE } from '@/api/client';
 import { dismissAllChartTooltips } from '@/components/charts/chartTooltips';
 import { ImportModal, type PausedImport } from '@/components/domain/ImportModal';
+import { ThemeSheet } from '@/components/domain/ThemeSheet';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { BottomSheet, DialogClose, ModalDialog } from '@/components/ui/Dialog';
@@ -265,36 +266,24 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [shareSheet, setShareSheet] = useState({ open: false, count: 0 });
   const canShare = shareModel !== null;
   const openShareImage = useCallback(() => setShareSheet(({ count }) => ({ open: true, count: count + 1 })), []);
-  const pageActions = useMemo<readonly PageAction[]>(
-    () =>
-      canShare
-        ? [
-            ...ownActions,
-            {
-              id: 'share-image',
-              label: t('share.title'),
-              icon: Share2,
-              group: 'share',
-              onSelect: openShareImage,
-            },
-          ]
-        : ownActions,
-    [ownActions, canShare, openShareImage, t],
-  );
-  // Below lg the eye's place in the ⋯ menu; from lg it has its own button.
-  const menuActions = useMemo<readonly PageAction[]>(
-    () => [
-      ...pageActions,
-      {
-        id: 'toggle-amounts',
-        label: t(amountsHidden ? 'controls.showAmounts' : 'controls.hideAmounts'),
-        icon: amountsHidden ? Eye : EyeOff,
-        group: 'app',
-        onSelect: () => setAmountsHidden(!amountsHidden),
-      },
-    ],
-    [pageActions, amountsHidden, setAmountsHidden, t],
-  );
+  const [themeOpen, setThemeOpen] = useState(false);
+  const menuActions = useMemo<readonly PageAction[]>(() => {
+    const share = { id: 'share-image', label: t('share.title'), icon: Share2, group: 'share', onSelect: openShareImage };
+    const amounts = {
+      id: 'toggle-amounts',
+      label: t(amountsHidden ? 'controls.showAmounts' : 'controls.hideAmounts'),
+      icon: amountsHidden ? Eye : EyeOff,
+      group: 'app',
+      onSelect: () => setAmountsHidden(!amountsHidden),
+    };
+    return [
+      ...ownActions,
+      ...(canShare ? [share] : []),
+      // From lg the eye has its own button.
+      ...(fromDesktop ? [] : [amounts]),
+      { id: 'theme', label: t('controls.theme'), icon: SunMoon, group: 'app', onSelect: () => setThemeOpen(true) },
+    ];
+  }, [ownActions, canShare, openShareImage, fromDesktop, amountsHidden, setAmountsHidden, t]);
   const pageActionsContext = useMemo(() => ({ setActions: setPageActions, setShareModel, openShareImage }), [openShareImage]);
   const [closedSections, setClosedSections] = usePersistentState<NavSection[]>(
     'folio.nav.closedSections',
@@ -645,7 +634,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               }}
             />
             {(fromDesktop || amountsHidden) && <AmountsToggle className="-mx-1" />}
-            <PageActionBar actions={fromDesktop ? pageActions : menuActions} />
+            <PageActionBar actions={menuActions} />
           </div>
 
           {/* Mobile split controls: scope (sliders: which accounts/depots) + more (import, quotes, language). The funnel belongs to list filters. */}
@@ -809,6 +798,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         {null}
       </ModalDialog>
+
+      <ThemeSheet open={themeOpen} onOpenChange={setThemeOpen} />
 
       {shareModel && shareSheet.count > 0 && (
         <Suspense fallback={null}>

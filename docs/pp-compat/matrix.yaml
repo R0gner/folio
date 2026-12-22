@@ -3839,7 +3839,7 @@ features:
   view:
     status: partial
     since: 0.1.0
-    note: nur Hell/Dunkel-Umschalter (Standard dunkel); kein System-Theme, keine Schriftgröße (nur Browser-Zoom); PP bietet automatisch + Schriftgröße
+    note: System/Hell/Dunkel (System ab 0.4.0, folgt dem Gerät ohne Neuladen); keine Schriftgröße (nur Browser-Zoom), PP bietet sie
   edit:
     status: n/a
     since: null

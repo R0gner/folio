@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { FileCode2, KeyRound, Moon, SlidersHorizontal, Sun } from 'lucide-react';
+import { FileCode2, KeyRound, Monitor, Moon, SlidersHorizontal, Sun } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -67,7 +67,7 @@ function SettingRow({ label, hint, children }: { label: string; hint?: string; c
 
 function GeneralSettings() {
   const { t } = useTranslation();
-  const { theme, toggleTheme, language, setLocale, currency, setCurrency, selectedFile } = usePortfolio();
+  const { themeChoice, setThemeChoice, language, setLocale, currency, setCurrency, selectedFile } = usePortfolio();
   const { currencies } = useScopeOptions();
   const baseCurrency = selectedFile?.baseCurrency ?? 'EUR';
 
@@ -76,12 +76,11 @@ function GeneralSettings() {
       <PageSection title={t('settings.appearance')}>
         <SettingRow label={t('controls.theme')}>
           <SegmentedControl
-            value={theme}
-            onValueChange={(next) => {
-              if (next !== theme) toggleTheme();
-            }}
+            value={themeChoice}
+            onValueChange={setThemeChoice}
             ariaLabel={t('controls.theme')}
             options={[
+              { value: 'system', label: t('settings.themeSystem'), icon: Monitor },
               { value: 'light', label: t('settings.themeLight'), icon: Sun },
               { value: 'dark', label: t('settings.themeDark'), icon: Moon },
             ]}
