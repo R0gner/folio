@@ -757,7 +757,7 @@ function CategoryEditor({
     weightParsed?.kind === 'range'
       ? t('data.taxonomies.weightRangeError')
       : weightParsed?.kind === 'nan'
-        ? t('data.transactions.notANumber')
+        ? t('data.numberProblems.notANumber')
         : null;
   const normalizedColor = normalizeHex(v.color) ?? '#818cf8';
 

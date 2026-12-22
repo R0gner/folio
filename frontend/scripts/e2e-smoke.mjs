@@ -239,6 +239,29 @@ async function checkScrollAfterReload(page, settle, problems) {
   });
 }
 
+/** Scroll position (phone, /transactions): a mask opened from the list and scrolled leaves the list where it was. */
+async function checkScrollAfterMask(page, settle, problems) {
+  for (const y of [0, 600]) {
+    // The touch ends the restoring of an earlier position, as with a real finger.
+    const top = await page.evaluate((to) => (dispatchEvent(new Event('touchstart')), scrollTo(0, to), scrollY), y);
+    // The position is recorded in the frame after the scroll event.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))));
+    await page.getByRole('button', { name: 'More', exact: true }).evaluate((el) => el.click());
+    await page.getByRole('button', { name: 'New transaction' }).evaluate((el) => el.click(), undefined, { timeout: 3000 });
+    await page.waitForFunction(() => location.pathname === '/data/transactions/new' && document.querySelector('form'), undefined, { timeout: 3000 });
+    await settle('[aria-busy="true"]');
+    const mask = await page.evaluate(() => (scrollTo(0, document.documentElement.scrollHeight), scrollY));
+    if (!mask) problems.push('the booking mask fits the screen, so this check proves nothing');
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))));
+    await page.goBack();
+    await page.waitForFunction(() => location.pathname === '/transactions' && document.querySelector('#folio-main li [role="button"]'), undefined, { timeout: 3000 });
+    await settle('[aria-busy="true"]');
+    await page.waitForFunction((want) => Math.abs(scrollY - want) <= 1, top, { timeout: 2000 }).catch(async () => {
+      problems.push(`Back from a mask scrolled to ${mask}: the list is at ${await page.evaluate(() => scrollY)} instead of ${top}`);
+    });
+  }
+}
+
 /**
  * Reordering by touch (phone, the gallery's column sheet): dragging the first handle past the second row
  * moves that row. The sheet has to stay: its swipe down to close must leave the handle alone.
@@ -584,6 +607,7 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
       }
     }
     if (phone && theme === 'dark' && route === '/transactions') {
+      if (!READ_ONLY) await checkScrollAfterMask(page, settle, problems).catch((e) => problems.push(`scroll position check stuck: ${e.message}`));
       await checkScrollAfterReload(page, settle, problems).catch((e) => problems.push(`scroll position check stuck: ${e.message}`));
       await page.goto(baseUrl + route, { waitUntil: 'load' });
       await settle('[aria-busy="true"]');
@@ -1150,7 +1174,16 @@ async function checkTabletShell(browser, baseUrl, fileId, navRoutes) {
   const results = [];
   const width = BREAKPOINT_REM.tablet * 16;
   const context = await browser.newContext({ viewport: { width, height: 1024 }, hasTouch: true, locale: 'en-US', reducedMotion: 'reduce' });
-  await context.addInitScript(([f]) => localStorage.setItem('folio.fileId', f), [fileId]);
+  await context.addInitScript(([f]) => {
+    localStorage.setItem('folio.fileId', f);
+    localStorage.setItem('folio.amounts-hidden', 'true');
+  }, [fileId]);
+  // Two files, for the switcher: with it and the eye of hidden amounts the top bar is at its fullest.
+  await context.route(/\/api\/v1\/files$/, async (route) => {
+    const response = await route.fetch();
+    const { files } = await response.json();
+    await route.fulfill({ response, json: { files: [...files, { ...files[0], id: 'second' }] } });
+  });
   const page = await context.newPage();
   const sidebar = page.locator('aside:has(nav)');
   const menu = page.getByRole('button', { name: 'Open navigation menu' });
@@ -1170,6 +1203,13 @@ async function checkTabletShell(browser, baseUrl, fileId, navRoutes) {
           .map((el) => `${el.className || 'page'} by ${el.scrollWidth - el.clientWidth}px`),
       );
       if (wide.length) problems.push(`scrolls sideways: ${wide.join(', ')}`);
+      // Long names of the chosen file, account and category must not push the buttons after them out of the bar.
+      const outside = await page.locator('header').evaluate((bar) => {
+        for (const name of bar.querySelectorAll('[role="combobox"] > span:first-child, [aria-haspopup="dialog"] > .truncate')) name.textContent = 'A name that is far too long for this bar';
+        const room = bar.clientWidth - parseFloat(getComputedStyle(bar).paddingRight) + 1;
+        return [...bar.querySelectorAll('button, a')].filter((el) => el.offsetWidth && el.getBoundingClientRect().right > room).map((el) => el.getAttribute('aria-label') ?? el.textContent);
+      });
+      if (outside.length) problems.push(`top bar buttons beyond its right end: ${outside.join(', ')}`);
       const bare = await page.locator('tr[role="link"]').evaluateAll((rows) => rows.filter((row) => !row.closest('table.table-fixed') && !row.querySelector('.lucide-chevron-right')).length);
       if (bare) problems.push(`${bare} row(s) that open a page have no chevron`);
       if (route === '/') {

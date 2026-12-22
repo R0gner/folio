@@ -219,7 +219,7 @@ export async function mockSearch(context, { inFile, created, write = false, dela
     const hit = key.startsWith('s~') ? { ...BAYER, securityUuid: key.slice(2) } : HITS.find((h) => h.key === key);
     const complete = hit !== SILENT || !silentOnce;
     if (hit === SILENT) silentOnce = false;
-    return hit ? json(route, hitReport(fileId, hit, complete)) : json(route, { status: 404, title: 'Not found', detail: 'No security with this key' }, 404);
+    return hit ? json(route, hitReport(fileId, hit, complete)) : json(route, { status: 404, title: 'Not found', detail: 'No source knows this security', code: 'search-hit-not-found' }, 404);
   });
   await context.route(/\/api\/v1\/files\/[^/]+\/changes(\?|$)/, async (route) => {
     const body = route.request().postDataJSON();

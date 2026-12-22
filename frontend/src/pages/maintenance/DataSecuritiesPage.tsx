@@ -752,7 +752,7 @@ function PriceTable({ security, writeLock }: { security: InstrumentMetadata; wri
           <FormField label={t('data.securities.date')} hint={exists ? t('data.securities.overwrites') : undefined}>
             {(f) => <Input {...f} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}
           </FormField>
-          <NumberField label={t('data.securities.close', { currency: security.currency ?? '' })} value={close} onChange={setClose} />
+          <NumberField label={t('data.securities.close', { currency: security.currency ?? '' })} value={close} onChange={setClose} positive />
           <Button type="submit" disabled={!date || closeValue === null || closeValue <= 0} busy={mutation.isPending}>
             {exists ? t('data.securities.overwrite') : t('data.securities.setPrice')}
           </Button>

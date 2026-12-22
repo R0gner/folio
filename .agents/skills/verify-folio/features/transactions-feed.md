@@ -42,4 +42,5 @@ Preconditions:
 - Notes show without Folio's `[ref:…]` marker; the API returns it as `externalId`. Search still matches the marker.
 - Amounts are formatted on the client strictly via `Intl.NumberFormat` according to the active `EN`/`DE` locale; no client-side currency math is performed.
 - Between `md` and `xl` (768-1279 px) the table hides its secondary columns Account / Depot and Shares (both in the booking sheet), so Amount stays in view; the Security column takes the remaining width and truncates.
+- Back from a mask leaves the list where it was, also at its top, however far the mask was scrolled (`checkScrollAfterMask` in the e2e smoke). Deliveries and depot transfers name no cash account.
 - Widening the window from phone to desktop keeps the scroll position (the card list is no longer hidden by CSS before the table renders). On phones the open search field hides the count until something is typed, so the placeholder has room.

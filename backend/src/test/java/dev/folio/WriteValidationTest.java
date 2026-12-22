@@ -3,9 +3,12 @@ package dev.folio;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.Base64;
 import javax.xml.parsers.DocumentBuilderFactory;
 import org.junit.jupiter.api.Test;
@@ -71,6 +74,30 @@ class WriteValidationTest {
             assertTrue(err.get("detail").asText().contains("'amount' 0.001 rounds to 0"), err.toString());
             app.changes(tx("""
                 {"type":"DEPOSIT","date":"2024-06-03","amount":1e17,"accountUuid":"%s"}""".formatted(cash)), 422);
+        }
+    }
+
+    /** The server side of the shared table (vitest runs the same cases against the booking mask). */
+    @Test
+    void bookingNumbersAgreeWithTheForm() throws Exception {
+        ObjectMapper json = new ObjectMapper();
+        JsonNode cases = json.readTree(Files.readString(Path.of("../frontend/src/lib/validationCases.json"))).get("bookingNumbers");
+        try (TestApp app = TestApp.start(tempDir)) {
+            JsonNode depot = app.get("/api/v1/files/sample/accounts").get("portfolios").get(0);
+            String sec = app.get("/api/v1/files/sample/holdings").get("holdings").get(0).get("securityUuid").asText();
+            int day = 0;
+            for (JsonNode c : cases) {
+                String type = c.get("type").asText();
+                ObjectNode item = json.createObjectNode().put("type", type)
+                    .put("date", LocalDate.of(2026, 3, 2).plusDays(day++).toString()).put("amount", 240);
+                if (!type.equals("DEPOSIT")) item.put("securityUuid", sec).put("shares", 3);
+                if (!type.startsWith("DELIVERY")) item.put("accountUuid", depot.get("referenceAccountUuid").asText());
+                if (!type.equals("DEPOSIT") && !type.equals("DIVIDENDS")) item.put("portfolioUuid", depot.get("uuid").asText());
+                item.set(c.get("field").asText(), c.get("value"));
+                boolean valid = c.get("valid").asBoolean();
+                JsonNode res = app.changes(tx(item.toString()), valid ? 200 : 422);
+                if (!valid) assertTrue(res.get("detail").asText().contains(c.get("field").asText()), c + ": " + res);
+            }
         }
     }
 

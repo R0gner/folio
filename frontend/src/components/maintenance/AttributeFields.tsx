@@ -70,7 +70,7 @@ function AttributeField({ type, text, onChange }: { type: AttributeTypeInfo; tex
     <FormField
       label={label}
       hint={kind === 'LINK' ? t('attributes.linkHint') : undefined}
-      error={invalid ? t(isLimit ? 'attributes.limitInvalid' : 'data.transactions.notANumber') : null}
+      error={invalid ? t(isLimit ? 'attributes.limitInvalid' : 'data.numberProblems.notANumber') : null}
     >
       {(f) => {
         const input = (

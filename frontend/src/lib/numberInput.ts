@@ -22,6 +22,15 @@ export function parseNumber(text: string, locale: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** Why a typed number cannot be used, or null; empty is no problem here (the form says what is missing). */
+export function numberProblem(text: string, locale: string, positive = false): 'notANumber' | 'negative' | 'zero' | null {
+  if (!text.trim()) return null;
+  const n = parseNumber(text, locale);
+  if (n === null) return 'notANumber';
+  if (n < 0) return 'negative';
+  return positive && n === 0 ? 'zero' : null;
+}
+
 /** A number for an input field in `locale`, without grouping, at most `digits` decimals. */
 export function formatNumberInput(n: number | null | undefined, locale: string, digits = 6): string {
   if (n === null || n === undefined || !Number.isFinite(n)) return '';

@@ -724,7 +724,7 @@ Query params: `filter`, `from`, `to`, `currency`.
 }
 ```
 
-`position` always covers all time up to today (like Holdings: cost basis = purchase cost); `from`/`to` only select `prices` (from the start day on, the value the period starts from) and `transactions` (from the day after it). `price` is the booked amount per share in the transaction currency (fees and taxes included). `grossPricePerShare` is the execution price as PP shows it (gross value per share, fees and taxes excluded, forex unit honored) in the security's quote currency; it is set for depot bookings with shares (buy, sell, deliveries) and `null` otherwise. The price chart places trade markers at it. `security.currency` is `null` for securities without currency (PP indices such as `Dax`); their detail loads like any other (`grossPricePerShare` stays `null`).
+`position` always covers all time up to today (like Holdings: cost basis = purchase cost); `from`/`to` only select `prices` (from the start day on, the value the period starts from; the latest quote ends the list like PP's price chart, and without `from` a security that has no bookings gets its whole history) and `transactions` (from the day after it). `price` is the booked amount per share in the transaction currency (fees and taxes included). `grossPricePerShare` is the execution price as PP shows it (gross value per share, fees and taxes excluded, forex unit honored) in the security's quote currency; it is set for depot bookings with shares (buy, sell, deliveries) and `null` otherwise. The price chart places trade markers at it. `security.currency` is `null` for securities without currency (PP indices such as `Dax`); their detail loads like any other (`grossPricePerShare` stays `null`).
 
 ---
 
@@ -1049,6 +1049,8 @@ A `filter` of depots, accounts or grouped accounts lists the real bookings with 
 `exDate` is the ex-dividend date of a dividend; `bookingSource` says where the booking comes from (PP's "source", e.g. the
 imported file). Account statements and the bookings of a security carry both, too.
 `note` is the user's note; `externalId` is the `[ref:…]` marker stored with it in the PP note (not part of `note`).
+`accountUuid` / `accountName` name the cash account a booking moves money on; they are `null` for deliveries and depot
+transfers, which move none.
 `crossTransactionUuid` / `counterpartyUuid` / `counterpartyName` describe the other side of a coupled entry
 (cash side of a buy, other account of a transfer, other depot of a security transfer). Both uuids can be
 passed to `transaction.update` and `transaction.delete`. Buys and sells are listed once (depot side, with
@@ -1301,7 +1303,7 @@ Supported `type` values:
 - Portfolio-only: `DELIVERY_INBOUND`, `DELIVERY_OUTBOUND` (`PortfolioTransaction`)
 - Account-only: `DEPOSIT`, `REMOVAL`, `DIVIDENDS`, `INTEREST`, `INTEREST_CHARGE`, `TAXES`, `TAX_REFUND`, `FEES`, `FEES_REFUND` (`AccountTransaction`, optional `securityUuid`, `shares`, `taxes`, `fees` — as in PP, `taxes` units are allowed on `DIVIDENDS` and `INTEREST`, `fees` units on `DIVIDENDS` only). `FEES_REFUND` is PP core's name and what reads return; `FEE_REFUND` is accepted as an alias. Type names are case-insensitive; an unknown type is `422` listing the supported ones.
 - Every given reference (`portfolioUuid`, `accountUuid`, `securityUuid`, ...) must exist, also where the type does not use it (`422 Unknown portfolioUuid`).
-- `amount`, `fees`, `taxes` are stored with 2 decimals, `shares` with 8: a non-zero value that rounds to 0 there, or one too large for PP to store, is `422` instead of being changed.
+- `amount`, `fees`, `taxes` are stored with 2 decimals, `shares` with 8: a non-zero value that rounds to 0 there, or one too large for PP to store, is `422` instead of being changed. A negative `amount`, `shares`, `fees`, `taxes` or `fxRate` is `422` too: the type says which way the money goes.
 - Cash transfer: `TRANSFER` (`AccountTransferEntry` with `fromAccountUuid` -> `toAccountUuid`; no `fees`/`taxes`). `amount`/`currency` are in the source account's currency. Between accounts of different currencies `fxRate` is required (target currency per 1 unit of source currency; target amount = `amount × fxRate`).
 - Depot transfer: `SECURITY_TRANSFER` (`PortfolioTransferEntry` with `portfolioUuid` -> `toPortfolioUuid`, `securityUuid`, `shares`, `amount` = value moved)
 
