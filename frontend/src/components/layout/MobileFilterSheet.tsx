@@ -215,7 +215,7 @@ export function MobileFilterSheet({ onOpen, scope = 'analysis' }: { onOpen?: () 
     <BottomSheet
       open={open}
       onOpenChange={openSheet}
-      phoneOnly
+      onlyBelow="tablet"
       title={title}
       onBack={level === 'main' ? undefined : () => setLevel('main')}
       tall={level === 'category'}

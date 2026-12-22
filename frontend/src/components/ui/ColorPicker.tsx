@@ -230,7 +230,7 @@ export function ColorPicker({
         )}
 
       {!fromTablet && (
-        <BottomSheet open={open} onOpenChange={setOpen} title={dialogTitle} phoneOnly>
+        <BottomSheet open={open} onOpenChange={setOpen} title={dialogTitle} onlyBelow="tablet">
           {panel}
         </BottomSheet>
       )}

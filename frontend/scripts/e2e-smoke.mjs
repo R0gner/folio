@@ -154,6 +154,14 @@ async function checkOverlayHistory(page, route, problems) {
     await at('/holdings', 1);
     await page.goBack();
     await at('/', 0);
+  } else if (route === '/settings') {
+    const before = await position();
+    const list = page.getByRole('listbox');
+    await press(page.getByRole('combobox').first());
+    await list.waitFor({ timeout });
+    await page.goBack();
+    await gone(list);
+    await expectPosition(before, 'Back with a select open');
   } else {
     await press(page.getByRole('tab', { name: 'Patterns' }));
     const button = page.getByRole('button', { name: 'BottomSheet (body destructive)' });
@@ -490,7 +498,7 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
       await page.goto(baseUrl + route, { waitUntil: 'load' });
       await settle('[aria-busy="true"]');
     }
-    if (phone && theme === 'dark' && ['/transactions', '/dev/components'].includes(route)) {
+    if (phone && theme === 'dark' && ['/transactions', '/settings', '/dev/components'].includes(route)) {
       const busy = route === '/dev/components' ? null : '[aria-busy="true"]';
       await checkOverlayHistory(page, route, problems).catch((e) => problems.push(`overlay history check stuck: ${e.message}`));
       if (route === '/dev/components') await checkReorder(page, baseUrl).catch((e) => problems.push(`reordering by touch failed: ${e.message}`));
@@ -698,6 +706,11 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
           });
           const openInert = await page.evaluate(() => Boolean(document.getElementById('root')?.inert));
           if (!openInert) problems.push('open Select did not mark #root inert');
+          const cutOff = await page.locator('.folio-select').evaluate((el) => {
+            const viewport = el.querySelector('[data-radix-select-viewport]');
+            return viewport.scrollHeight > viewport.clientHeight + 1 && viewport.nextElementSibling === null;
+          });
+          if (cutOff) problems.push('the open Select has more options below and does not show it');
           if (!READ_ONLY) {
             const openAxe = await new AxeBuilder({ page }).withRules(['aria-hidden-focus']).analyze();
             if (openAxe.violations.length > 0) {
@@ -764,6 +777,14 @@ async function checkMaskDetailHeaders(browser, baseUrl, fileId, maskRoutes) {
         problems.push(
           `mask detail header (${vp.name}): found ${visibleTitles} visible (${totalTitles} total) [data-page-title] element(s), expected exactly 1`,
         );
+      }
+      // On a low screen (a phone or tablet held sideways) the Save bar is in view without scrolling.
+      const save = page.locator('#folio-main button[type="submit"][form]').last();
+      if (await save.count()) {
+        await page.setViewportSize({ width: vp.width, height: 480 });
+        const bottom = await save.evaluate((el) => el.getBoundingClientRect().bottom);
+        if (bottom > 480) problems.push(`save bar (${vp.name}): below the screen by ${Math.round(bottom - 480)}px`);
+        await page.setViewportSize({ width: vp.width, height: vp.height });
       }
       results.push({ route, combo: vp.name, problems, violations: [] });
     }
@@ -1023,6 +1044,7 @@ async function checkTabletShell(browser, baseUrl, fileId, navRoutes) {
   const drawer = page.locator('#folio-mobile-nav-drawer');
   const drawerIs = (open) =>
     waitUntil(async () => (await drawer.getAttribute('aria-modal')) === String(open), { timeout: 3000, interval: 50, label: `the drawer to ${open ? 'open' : 'close'}` });
+  const sheet = page.locator('.folio-sheet');
   for (const route of navRoutes) {
     const problems = [];
     try {
@@ -1041,10 +1063,20 @@ async function checkTabletShell(browser, baseUrl, fileId, navRoutes) {
           await expand.click({ timeout: 3000 });
           const box = await page.getByRole('dialog').filter({ has: page.locator('canvas') }).boundingBox({ timeout: 3000 });
           if (box.x !== 0 || box.y !== 0 || box.width < width || box.height < 1024) problems.push(`fullscreen chart does not cover the window: ${JSON.stringify(box)}`);
-          await page.getByRole('button', { name: 'Close fullscreen' }).click({ timeout: 3000 });
+          // Escape closes the top-most overlay only.
+          const close = page.getByRole('button', { name: 'Close fullscreen' });
+          await page.getByRole('dialog').getByRole('button', { name: 'Custom period' }).click({ timeout: 3000 });
+          await sheet.waitFor({ timeout: 3000 });
+          await page.keyboard.press('Escape');
+          await sheet.waitFor({ state: 'detached', timeout: 3000 });
+          if (!(await close.count())) problems.push('Escape closed the fullscreen chart together with the sheet on top of it');
+          else await page.keyboard.press('Escape');
+          await close.waitFor({ state: 'detached', timeout: 3000 });
         }
         await menu.click({ timeout: 3000 });
         await drawerIs(true);
+        const low = await drawer.locator('[data-section] > :is(button, a)').evaluateAll((l) => l.map((b) => b.offsetHeight).filter((h) => h < 44));
+        if (low.length) problems.push(`buttons and links in the drawer lower than 44px: ${low.join(', ')}`);
         await drawer.getByRole('link', { name: 'Holdings' }).click({ timeout: 3000 });
         await drawerIs(false);
         await page.waitForURL('**/holdings', { timeout: 3000 });
@@ -1055,6 +1087,13 @@ async function checkTabletShell(browser, baseUrl, fileId, navRoutes) {
         if (!(await sidebar.isVisible())) problems.push('no sidebar at the desktop width');
         if (await menu.isVisible()) problems.push('menu button next to the permanent sidebar');
         await page.setViewportSize({ width, height: 1024 });
+      }
+      if (route === '/watchlists') {
+        const switcher = page.getByRole('button', { name: 'Switch watchlist' });
+        if (await switcher.count()) {
+          await switcher.click({ timeout: 3000 });
+          await sheet.getByRole('listitem').first().waitFor({ timeout: 3000 });
+        }
       }
     } catch (e) {
       problems.push(`tablet shell check failed: ${e instanceof Error ? e.message : String(e)}`);
