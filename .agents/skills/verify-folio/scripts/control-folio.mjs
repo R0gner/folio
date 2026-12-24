@@ -618,7 +618,10 @@ async function cmdBrowser(positional, flags) {
           if (aria) return aria.trim();
           const title = el.getAttribute('title');
           if (title) return title.trim();
-          return (el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim();
+          // Fields named by their <label> (e.g. a checkbox inside it) have no text of their own.
+          const own = el.innerText || el.textContent || '';
+          const label = own.trim() ? own : [...(el.labels || [])].map((l) => l.textContent || '').join(' ');
+          return label.replace(/\\s+/g, ' ').trim();
         };
         const roleSelector = {
           button: 'button, [role="button"]',
