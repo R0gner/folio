@@ -511,7 +511,7 @@ async function cmdBrowser(positional, flags) {
         // Touch tablet / touch laptop: `pointer: coarse` matches at any width (44 px tap targets).
         state.touch = flags.touch !== 'off' && flags.touch !== 'false';
         saveState(statePath, state);
-        await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: state.touch, maxTouchPoints: state.touch ? 5 : 0 });
+        await cdp.send('Emulation.setTouchEmulationEnabled', state.touch ? { enabled: true, maxTouchPoints: 5 } : { enabled: false });
       }
       if (flags.viewport) {
         state.viewport = String(flags.viewport);

@@ -22,7 +22,7 @@ Preconditions:
 
 - Folio is launched against a disposable copy of `fixtures/` via `control-folio launch`, `control-folio doctor` reports `ok: true`, and headless Chrome runs via `control-folio browser start`.
 
-- **Open Settings.** `$CTRL browser open /settings --viewport 1440x900` and `$CTRL browser audit`. `heading` is `"Settings"`, `errors` is `[]`, tabs `General`, `Quote sources`, `Rules` are present.
+- **Open Settings.** `$CTRL browser open /settings --viewport 1440x900` and `$CTRL browser audit`. `heading` is `"Settings"`, `errors` is `[]`, and `$CTRL browser snapshot --aria --path "$EVIDENCE_DIR/settings.aria.txt"` lists the tabs `General`, `Quote sources`, `Rules`.
 - **Theme.** `$CTRL browser click --role button --name "Light"` (segmented control option, `aria-pressed`), then `$CTRL browser audit`: `themeClass` is `"light"`. Switch back with `"Dark"`. `System` and a device that changes its theme: `./verify e2e --only /settings` (`checkTheme`).
 - **Language.** `$CTRL browser click --role button --name "Deutsch"`, then `audit`: `heading` is `"Einstellungen"`. Switch back with `"English"`.
 - **Currency.** Choose `USD` in the `Reporting currency` select, open `/`: the Overview totals are in USD (compare `$CTRL api GET "/api/v1/files/sample/overview?currency=USD"`).
@@ -33,8 +33,8 @@ Preconditions:
 
 ## Gotchas
 
-- `Rules` names the page tab, the `Preview | Edit` group and the textarea: pass `--role tab`, `--role group` or `--role textbox`.
-- Segmented control options are buttons with `aria-pressed` inside a `group` named after the setting; if a name is ambiguous, check the ARIA snapshot (`$CTRL browser snapshot --aria`).
+- `Rules` names the page tab, the `Preview | Edit` group and the textarea: pass `--role tab` for the page tab and `--role textbox` for the textarea; the group is not clickable itself, click its buttons `Preview` / `Edit`.
+- Segmented control options are buttons with `aria-pressed` inside a `group` named after the setting; if a name is ambiguous, check the ARIA snapshot (`$CTRL browser snapshot --aria --path <file>`).
 - Theme and language persist per device in localStorage, the reporting currency per device and portfolio file; a fresh headless profile always starts with the defaults.
 - An unsaved rules draft (and the Preview/Edit mode) is kept per file in session storage, so switching Settings tabs or pages does not drop it; Save or Discard clears it.
 - The rules preview hides HTML comments (the starter template's per-section notes); Edit shows them.
