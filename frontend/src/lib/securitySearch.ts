@@ -18,10 +18,14 @@ export const isSilent = (source: SearchSource) => source.state === 'FAILED' || s
 
 const same = (a: string | null, b: string) => a?.toUpperCase() === b;
 
-/** The text is this security's ISIN, WKN or one of its tickers. */
+/**
+ * The text is this security's ISIN, WKN or one of its tickers. Dozens of coins share a symbol, so it
+ * identifies none of them (as on the server); a coin goes by its name.
+ */
 function isExactMatch(hit: SecurityHit, query: string): boolean {
   const q = query.trim().toUpperCase();
-  return same(hit.isin, q) || same(hit.wkn, q) || hit.listings.some((l) => same(l.ticker, q));
+  if (same(hit.isin, q) || same(hit.wkn, q)) return true;
+  return hit.type === 'CRYPTO' ? same(hit.name, q) : hit.listings.some((l) => same(l.ticker, q));
 }
 
 /** Recognizes a row whose key changed because a later source added its ISIN. */

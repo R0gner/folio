@@ -124,7 +124,8 @@ export function MobileFilterSheet({ onOpen, scope = 'analysis' }: { onOpen?: () 
       setLevel('unlock');
       return;
     }
-    if (level === 'file' && choice) setSelectedFileId(choice);
+    // Choosing a file resets the other filters; the one already open keeps them.
+    if (level === 'file' && choice && choice !== selectedFileId) setSelectedFileId(choice);
     if (level === 'depot') setDepotFilter(choice);
     if (level === 'category') setCategoryFilter(draft);
     setLevel('main');

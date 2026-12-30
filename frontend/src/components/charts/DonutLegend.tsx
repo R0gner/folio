@@ -160,7 +160,7 @@ export function DonutLegend<T extends DonutLegendItem>({
         className={cn(
           'divide-y divide-border/60',
           columns === 2 &&
-            'lg:@2xl:grid lg:@2xl:grid-flow-col lg:@2xl:grid-cols-2 lg:@2xl:grid-rows-[repeat(var(--legend-rows),auto)] lg:@2xl:gap-x-10 lg:@2xl:divide-y-0',
+            '@2xl:grid @2xl:grid-flow-col @2xl:grid-cols-2 @2xl:grid-rows-[repeat(var(--legend-rows),auto)] @2xl:gap-x-10 @2xl:divide-y-0',
         )}
         style={{ '--legend-rows': Math.ceil(items.length / 2) } as CSSProperties}
       >

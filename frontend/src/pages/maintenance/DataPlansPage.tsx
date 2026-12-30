@@ -214,7 +214,7 @@ function PlanEditor({
     [!securityPlan && (!v.accountUuid || v.accountUuid === NONE), accountLabel],
     [!v.start, t('data.plans.start')],
     [!everyOk, t('data.plans.interval'), v.every],
-    [amount === null || amount <= 0, t('data.plans.amount'), v.amount],
+    [amount === null || amount < 0.01, t('data.plans.amount'), v.amount],
     [securityPlan && numberProblem(v.fees, locale) !== null, t('transactions.fees'), v.fees],
     [numberProblem(v.taxes, locale) !== null, t('transactions.taxes'), v.taxes],
   ];

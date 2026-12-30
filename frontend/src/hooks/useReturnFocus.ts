@@ -15,7 +15,9 @@ export function useReturnFocus(open: boolean): (event: Event) => void {
   useLayoutEffect(() => {
     if (!open) return;
     const el = document.activeElement;
-    opener.current = el instanceof HTMLElement && el !== document.body ? el : null;
+    // A menu item is gone when the overlay closes: the button of its menu (Radix names the menu after it) stays.
+    const menuButton = document.getElementById(el?.closest('[role="menu"]')?.getAttribute('aria-labelledby') ?? '');
+    opener.current = menuButton ?? (el instanceof HTMLElement && el !== document.body ? el : null);
   }, [open]);
   return useCallback((event: Event) => {
     const el = opener.current;
@@ -32,7 +34,7 @@ export function useReturnFocus(open: boolean): (event: Event) => void {
       event.preventDefault();
       return;
     }
-    // Gone (a menu item, a row that was removed): keep Radix's default (its trigger, if any).
+    // Gone (a row that was removed): keep Radix's default (its trigger, if any).
     if (!el?.isConnected) return;
     event.preventDefault();
     el.focus({ preventScroll: true });

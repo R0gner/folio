@@ -207,7 +207,9 @@ public class SecuritySearchService implements OfferResolver, AutoCloseable {
         if (q.length() > MAX_QUERY) {
             throw new ValidationException("Query parameter 'q' must not be longer than " + MAX_QUERY + " characters.");
         }
-        return q;
+        // Bank documents print an ISIN in groups: "DE00 0710 0000".
+        String isin = q.replace(" ", "").toUpperCase(Locale.ROOT);
+        return Isin.isValid(isin) ? isin : q;
     }
 
     private static Lookup lookupFor(String query) {

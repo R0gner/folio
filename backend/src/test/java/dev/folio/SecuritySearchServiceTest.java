@@ -151,6 +151,14 @@ class SecuritySearchServiceTest {
     }
 
     @Test
+    void anIsinTypedInGroupsIsThatIsin() {
+        sources(PATIENT, blocked("PP").open());
+        SecuritySearchReport r = search.search(FILE, " de00 0710 0000", -1, 50);
+        assertEquals("DE0007100000", r.query());
+        assertEquals("DE0007100000", r.results().get(0).isin());
+    }
+
+    @Test
     void aSourceThatDoesNotAnswerInTimeFailsAndItsLateAnswerServesTheNextSearch() {
         sources(HASTY, blocked("YAHOO", yahoo("Bayer AG", "BAYN.DE", "GER")).open(), Source.of("PP").open());
         SecuritySearchReport r = all("bayer");

@@ -53,9 +53,14 @@ public class QuoteSourceRoutes {
 
     public void register(ApiRouter api) {
         api.get("/api/v1/notices", NoticeList.class, ctx -> notices.list());
-        api.post("/api/v1/notices/errors/{id}/resolve", NoticeList.class,
-            ctx -> notices.resolveError(ctx.pathParam("id")));
-        api.post("/api/v1/notices/errors/resolve", NoticeList.class, ctx -> notices.resolveError(null));
+        api.post("/api/v1/notices/errors/{id}/resolve", NoticeList.class, ctx -> {
+            requireWritable();
+            return notices.resolveError(ctx.pathParam("id"));
+        });
+        api.post("/api/v1/notices/errors/resolve", NoticeList.class, ctx -> {
+            requireWritable();
+            return notices.resolveError(null);
+        });
 
         api.get("/api/v1/quote-sources", QuoteSourcesStatus.class, ctx -> quoteSources.status());
         api.get("/api/v1/quote-feeds", QuoteSourceCatalog.QuoteFeedList.class, ctx -> QuoteSourceCatalog.feeds());

@@ -8,7 +8,7 @@ import {
 } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { IS_DEMO_MODE, api, failWhenOffline, type ImportSettings } from '@/api/client';
+import { ApiError, IS_DEMO_MODE, api, failWhenOffline, type ImportSettings } from '@/api/client';
 import type {
   Benchmark,
   BenchmarksResponse,
@@ -720,6 +720,8 @@ export function useRefreshQuotesMutation() {
       if (!selectedFileId) throw new Error('No file selected');
       return failWhenOffline((signal) => api.refreshQuotes(selectedFileId, signal));
     },
+    // Offline the request has to fail at once; by default it would wait, busy, for the network to return.
+    networkMode: 'always',
     onSuccess: async () => {
       await queryClient.invalidateQueries();
     },
@@ -949,6 +951,11 @@ export function useDataChangesMutation(fileId?: string) {
       }
       void queryClient.invalidateQueries({ queryKey: [ONLINE_SEARCH_KEY], refetchType: 'none' });
       return queryClient.invalidateQueries({ predicate: (q) => !KEPT_ON_CHANGE.includes(q.queryKey[0]) });
+    },
+    onError: (error) => {
+      // It was deleted elsewhere: lists load anew when they open, the mask on screen keeps what was typed.
+      if (!(error instanceof ApiError) || error.status !== 404) return;
+      void queryClient.invalidateQueries({ predicate: (q) => !KEPT_ON_CHANGE.includes(q.queryKey[0]), refetchType: 'none' });
     },
   });
 }

@@ -9,6 +9,7 @@ import { ChoiceList, type Choice } from '@/components/ui/ChoiceList';
 import { Notice } from '@/components/ui/Notice';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
+import { useRepeatGuard } from '@/hooks/useRepeatGuard';
 import type { OfferPreview } from '@/hooks/useSecuritySearch';
 import { errorMessage } from '@/lib/errors';
 import { feedName } from '@/lib/feedName';
@@ -61,6 +62,7 @@ export function VenueChoice({
 }) {
   const { t } = useTranslation();
   const [all, setAll] = useState(listings.indexOf(selected) >= VENUES_SHOWN);
+  const acceptPress = useRepeatGuard();
   const hidden = all ? 0 : listings.length - VENUES_SHOWN;
   const shown = hidden > 0 ? listings.slice(0, VENUES_SHOWN) : listings;
   return (
@@ -69,7 +71,8 @@ export function VenueChoice({
       value={listingId(selected)}
       onValueChange={(id) => {
         const next = listings.find((l) => listingId(l) === id);
-        if (next) onSelect(next);
+        // The second click of a double click on "more venues" lands on the venue that took its place.
+        if (next && acceptPress()) onSelect(next);
       }}
       options={shown.map((l) => ({
         value: listingId(l),
@@ -78,7 +81,7 @@ export function VenueChoice({
       }))}
       footer={
         hidden > 0 && (
-          <Button type="button" variant="ghost" className={LIST_ACTION} onClick={() => setAll(true)}>
+          <Button type="button" variant="ghost" className={LIST_ACTION} onClick={() => acceptPress() && setAll(true)}>
             <ChevronDown className="h-4 w-4" aria-hidden="true" />
             {t('newSecurity.otherVenues', { count: hidden })}
           </Button>

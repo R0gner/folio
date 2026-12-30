@@ -133,7 +133,7 @@ function WarningsList({ notices }: { notices: FolioNotice[] }) {
             <div className="flex items-start gap-3">
               <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0 text-warning" aria-hidden="true" />
               <div className="min-w-0">
-                <div className="font-medium text-fg">{title}</div>
+                <div className="font-medium text-fg wrap-anywhere">{title}</div>
                 {hint && <div className="text-xs text-fg-muted line-clamp-1 wrap-anywhere">{hint}</div>}
               </div>
             </div>
@@ -162,7 +162,7 @@ function WarningsList({ notices }: { notices: FolioNotice[] }) {
               <div className="flex items-start gap-3">
                 <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0 text-warning" aria-hidden="true" />
                 <div className="min-w-0">
-                  <div className="text-sm font-medium text-fg">{title}</div>
+                  <div className="text-sm font-medium text-fg wrap-anywhere">{title}</div>
                   {hint && <div className="text-[11px] text-fg-muted line-clamp-2 wrap-anywhere">{hint}</div>}
                 </div>
               </div>
@@ -205,6 +205,7 @@ function ErrorsList({ errors }: { errors: ErrorLogEntry[] }) {
   const { locale } = usePortfolio();
   const sheet = useRowSheet<ErrorLogEntry>();
   const resolve = useResolveErrorMutation();
+  const writeLock = useWriteLockReason();
   const shortType = (type: string) => type.slice(type.lastIndexOf('.') + 1);
 
   const columns = useMemo<DataTableColumn<ErrorLogEntry>[]>(
@@ -250,6 +251,8 @@ function ErrorsList({ errors }: { errors: ErrorLogEntry[] }) {
             variant="ghost"
             size="sm"
             busy={resolve.isPending && resolve.variables === null}
+            disabled={Boolean(writeLock)}
+            title={writeLock}
             onClick={() => resolve.mutate(null)}
           >
             <Check className="h-3.5 w-3.5" aria-hidden="true" />
@@ -299,6 +302,8 @@ function ErrorsList({ errors }: { errors: ErrorLogEntry[] }) {
                 <Button
                   variant="secondary"
                   busy={resolve.isPending && resolve.variables === e.id}
+                  disabled={Boolean(writeLock)}
+                  title={writeLock}
                   onClick={() => resolve.mutate(e.id, { onSuccess: close })}
                 >
                   <Check className="h-4 w-4" aria-hidden="true" />

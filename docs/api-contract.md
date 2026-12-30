@@ -111,7 +111,7 @@ All `4xx`/`5xx` responses return `Content-Type: application/problem+json`:
 Standard problem types:
 - `bad-request` (400)
 - `unauthorized` (401)
-- `read-only` (403 — `FOLIO_READ_ONLY=true` blocks all mutating endpoints, including quote-source keys, the PP preferences import and the PP login/logout)
+- `read-only` (403 — `FOLIO_READ_ONLY=true` blocks all mutating endpoints, including quote-source keys, the PP preferences import, the PP login/logout and marking errors as done)
 - `not-found` (404)
 - `conflict` (409 — e.g. optimistic `mtime`/hash conflict during save, duplicate transaction/ISIN, or codes `rules-changed` / `keys-changed` / `dashboards-changed`: a settings write whose `expectedVersion` is no longer current, see "Settings versions")
 - `unprocessable-entity` (422 — batch transaction validation error; atomic abort with zero mutation)
@@ -1470,7 +1470,7 @@ One search over the file and all of PP core's search providers. They are asked a
 
 | Endpoint | Returns |
 |---|---|
-| `GET /files/{id}/search/securities?q=&answered=&limit=` | `SecuritySearchReport`: what the sources have answered so far |
+| `GET /files/{id}/search/securities?q=&answered=&limit=` | `SecuritySearchReport`: what the sources have answered so far. An ISIN may be typed in groups (`DE00 0710 0000`); `query` then returns it without spaces |
 | `GET /files/{id}/search/securities/{key}` | `SecurityHitReport`: `hit`, every source asked specifically for it (by ISIN, else by ticker), and `sources`. Listings and offers are complete when every source is `DONE` or `SKIPPED`; what a `FAILED` or `PAUSED` one knows is missing, so ask again instead of taking the hit for one without quotes. `404 search-hit-not-found`; `503 search-source-unavailable` when nothing was found and a source did not answer |
 | `GET /files/{id}/search/quote-preview?offer=` | `QuotePreview`: closing prices of the last three months from the offer's feed; saves nothing. Problems of the feed are in `errors` (`200`), a string that is no offer id is `422 search-offer-invalid`. `currency` is the unit the quotes really come in |
 

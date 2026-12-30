@@ -5,7 +5,7 @@ import { HoldingRows } from '@/components/domain/HoldingRows';
 import { NoHoldings } from '@/components/domain/ShowMax';
 import { Button } from '@/components/ui/Button';
 import { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
-import { ListSkeleton } from '@/components/ui/QueryState';
+import { ListSkeleton, QueryError } from '@/components/ui/QueryState';
 import { pastPeriodEnd, usePortfolio } from '@/hooks/usePortfolioContext';
 import { useHoldingsQuery } from '@/hooks/useQueries';
 
@@ -34,6 +34,8 @@ export function TopHoldings() {
       <CardContent className="px-0 pb-1 md:px-5 md:pb-5">
         {holdingsInitialLoading ? (
           <ListSkeleton className="px-3.5 md:px-0" />
+        ) : !holdingsQuery.data && holdingsQuery.isError ? (
+          <QueryError query={holdingsQuery} />
         ) : topHoldings.length === 0 ? (
           <NoHoldings />
         ) : (

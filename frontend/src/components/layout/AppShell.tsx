@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ChevronDown, Download, EllipsisVertical, Eye, EyeOff, Menu, PanelLeftClose, PanelLeftOpen, Share2, SunMoon, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -174,7 +174,7 @@ function NavItem({
   const openSection = useOpenSection();
   const { to, icon: Icon, end } = route;
   const name = route.label ?? t(route.labelKey);
-  const label = badge ? `${name} (${badge.count})` : name;
+  const label = badge ? `${name} ${badge.count}` : name;
   // NavLink would only mark its own URL match as current; detail pages highlight their origin (`active`).
   const isActive = Boolean(useMatch({ path: to, end: end ?? false })) || active;
   return (
@@ -339,6 +339,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   // When the page changes, not on every render: whoever scrolls the sidebar meanwhile keeps the place. The dashboards
   // arrive late and push the entries below them down, and the entries for editing appear once writing is allowed.
   const sidebarRef = useRef<HTMLElement>(null);
+  // On the document, because the fullscreen chart beside the sidebar is mounted outside of this component.
+  useLayoutEffect(() => {
+    document.documentElement.style.setProperty('--folio-sidebar-width', collapsed ? '4rem' : '14rem');
+  }, [collapsed]);
   const drawerNavRef = useRef<HTMLElement>(null);
   const dashboardCount = dashboardRoutes.length;
   useLayoutEffect(() => {
@@ -475,7 +479,6 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div
-      style={{ '--folio-sidebar-width': collapsed ? '4rem' : '14rem' } as CSSProperties}
       className="min-h-dvh flex bg-bg text-fg"
     >
       {/* Bypass block (WCAG 2.4.1): the first Tab stop, visible only while focused. */}

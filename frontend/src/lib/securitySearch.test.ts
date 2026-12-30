@@ -64,6 +64,19 @@ describe('mergeReport', () => {
     expect(keys(byIsin.hits)).toEqual(['i', 'a']);
   });
 
+  test('coins with the typed symbol do not go above the share, the coin of that name does', () => {
+    const coin = (key: string, name: string, ticker: string) => hit(key, { name, type: 'CRYPTO', listings: [listing(ticker)] });
+    const namesakes = [coin('c1', 'Apple xStock', 'AAPL'), coin('c2', 'Ape Apple', 'AAPL')];
+    const apple = hit('apple', { name: 'Apple Inc.', listings: [listing('AAPL')] });
+    const first = mergeReport(undefined, report(namesakes, { query: 'AAPL' }));
+    expect(keys(mergeReport(first, report([apple, ...namesakes], { query: 'AAPL' })).hits)).toEqual(['apple', 'c1', 'c2']);
+
+    const fund = hit('fund', { name: 'Bitcoin Trust' });
+    const coins = [coin('btc', 'Bitcoin', 'BTC'), coin('potter', 'HarryPotterObamaSonic10Inu', 'BITCOIN')];
+    const named = mergeReport(mergeReport(undefined, report([fund], { query: 'bitcoin' })), report([...coins, fund], { query: 'bitcoin' }));
+    expect(keys(named.hits)).toEqual(['btc', 'fund', 'potter']);
+  });
+
   test('a row whose key changed with its ISIN stays in place, and is dropped when it merged into another row', () => {
     const yahoo = hit('ticker:BAYN.DE', { listings: [listing('BAYN.DE', null)] });
     const merged = hit('isin:DE000BAY0017', { isin: 'DE000BAY0017', listings: [listing('BAYN.DE')] });
