@@ -14,7 +14,7 @@ import { PortfolioDayCurve } from '@/components/domain/DayPanel';
 import { TimeframeBar } from '@/components/domain/TimeframeBar';
 import { overviewShareModel } from '@/components/share/overviewShareModel';
 import { Button } from '@/components/ui/Button';
-import { MutationError } from '@/components/ui/QueryState';
+import { MutationError, QueryError } from '@/components/ui/QueryState';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { comparedSecurities, useBenchmarks } from '@/hooks/useBenchmarks';
@@ -135,6 +135,8 @@ export function PerformancePanel() {
           <div className="px-2.5 py-2 md:px-0">
             <Skeleton className="h-[240px] w-full" />
           </div>
+        ) : !performanceQuery.data && performanceQuery.isError ? (
+          <QueryError query={performanceQuery} className="p-2.5 md:px-0" />
         ) : performanceQuery.data && hasPerformance(performanceQuery.data.series) ? (
           <PerformanceChart
             series={performanceQuery.data.series}

@@ -517,16 +517,17 @@ function MasterForm({
       onError: () => setConfirmDelete(false),
     });
 
-  const text = (field: 'name' | 'isin' | 'wkn' | 'ticker', label: string, extra?: { autoFocus?: boolean; maxLength?: number }) => (
+  const text = (field: 'name' | 'isin' | 'wkn' | 'ticker', label: string, extra?: { autoFocus?: boolean; code?: boolean }) => (
     <FormField label={label}>
       {(f) => (
         <Input
           {...f}
           autoFocus={extra?.autoFocus}
-          maxLength={extra?.maxLength ?? 200}
+          maxLength={extra?.code ? undefined : 200}
           autoComplete="off"
           value={v[field]}
-          onChange={(e) => draft.set(field, e.target.value)}
+          // Spaces copied along with an identifier would push its last characters over the limit.
+          onChange={(e) => draft.set(field, extra?.code ? e.target.value.replace(/\s+/g, '').slice(0, 12) : e.target.value)}
         />
       )}
     </FormField>
@@ -556,8 +557,8 @@ function MasterForm({
       >
         {text('name', t('data.securities.name'), { autoFocus: isNew })}
         <FieldRow>
-          {text('isin', 'ISIN', { maxLength: 12 })}
-          {text('wkn', 'WKN', { maxLength: 12 })}
+          {text('isin', 'ISIN', { code: true })}
+          {text('wkn', 'WKN', { code: true })}
         </FieldRow>
         <FieldRow>
           {text('ticker', t('data.securities.ticker'))}

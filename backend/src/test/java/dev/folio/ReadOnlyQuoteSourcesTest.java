@@ -21,6 +21,8 @@ class ReadOnlyQuoteSourcesTest {
             assertEquals(403, app.send("POST", "/api/v1/quote-sources/import-prefs", "x").statusCode());
             assertEquals(403, app.send("POST", "/api/v1/quote-sources/pp/login", null).statusCode());
             assertEquals(403, app.send("POST", "/api/v1/quote-sources/pp/logout", null).statusCode());
+            assertEquals(403, app.send("POST", "/api/v1/notices/errors/resolve", null).statusCode());
+            assertEquals(403, app.send("POST", "/api/v1/notices/errors/some-id/resolve", null).statusCode());
             assertEquals(200, app.send("GET", "/api/v1/quote-sources", null).statusCode());
         }
     }

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TransactionItem, TransactionsResponse } from '@/api/types';
 import { BookingSheet, type Booking } from '@/components/domain/BookingSheet';
@@ -70,6 +70,14 @@ export function TransactionsPage() {
     pageSize: 50,
   });
   const { rows, firstPage, pagination } = usePagedRows(txQuery, selectTransactions);
+  // Another search, filter or order starts at its first booking, not where the list before it was scrolled to.
+  const listKey = [search.trim(), selectedTypes.join(), sort.sortBy, sort.sortDir, filter].join('|');
+  const shownList = useRef(listKey);
+  useLayoutEffect(() => {
+    if (shownList.current === listKey) return;
+    shownList.current = listKey;
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [listKey]);
   const listFiltered = selectedTypes.length > 0 || search.trim() !== '';
   const total = useTransactionsTotalQuery(listFiltered).data;
   const activeCurrency = firstPage?.currency ?? currency;

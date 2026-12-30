@@ -32,7 +32,7 @@ export function Snackbar({ message, actionLabel, onAction, onTimeout, duration =
       role="status"
       aria-live="polite"
       className={cn(
-        'folio-snackbar fixed inset-x-3 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:min-w-[360px] z-40 flex items-center justify-between gap-3 rounded-xl border border-border-strong bg-surface px-4 py-3 shadow-2xl',
+        'folio-snackbar fixed inset-x-3 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:min-w-[360px] md:max-w-[min(35rem,calc(100vw-2rem))] z-40 flex items-center justify-between gap-3 rounded-xl border border-border-strong bg-surface px-4 py-3 shadow-2xl',
         aboveBar ? 'bottom-[calc(4.5rem+env(safe-area-inset-bottom))]' : 'bottom-[max(1rem,env(safe-area-inset-bottom))]',
       )}
     >
@@ -41,7 +41,7 @@ export function Snackbar({ message, actionLabel, onAction, onTimeout, duration =
         <button
           type="button"
           onClick={onAction}
-          className="shrink-0 text-sm font-semibold text-accent cursor-pointer rounded px-1 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+          className="relative shrink-0 text-sm font-semibold text-accent cursor-pointer rounded px-1 tap:after:absolute tap:after:-inset-3 tap:after:content-[''] focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
         >
           {actionLabel}
         </button>

@@ -532,6 +532,9 @@ function ColumnsDialog({ open, onClose, watchlist }: { open: boolean; onClose: (
   const mutation = useWatchlistMutation();
   const defs = usePriceColumns(ownFigures);
   const options = useMemo(() => defs.map(({ id, label, short, group }) => ({ id, label, short, group })), [defs]);
+  // The list it was opened for: when that one is deleted elsewhere, `watchlist` becomes another one.
+  const name = useRef(watchlist.name);
+  if (!open) name.current = watchlist.name;
   return (
     <ColumnsEditor
       open={open}
@@ -546,7 +549,7 @@ function ColumnsDialog({ open, onClose, watchlist }: { open: boolean; onClose: (
       busy={mutation.isPending}
       error={<MutationError mutation={mutation} />}
       onApply={(columns) =>
-        mutation.mutate([{ op: 'watchlist.update', input: { name: watchlist.name, columns } }], {
+        mutation.mutate([{ op: 'watchlist.update', input: { name: name.current, columns } }], {
           onSuccess: () => {
             mutation.reset();
             onClose();

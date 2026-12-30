@@ -1220,6 +1220,16 @@ async function checkPhoneInputs(browser, baseUrl, fileId) {
     await page.getByLabel('From', { exact: true }).fill('2025-06-30');
     await page.getByLabel('To', { exact: true }).fill('2025-01-01');
     await page.getByText('The end is before the start').waitFor();
+    await page.goBack();
+    await page.getByRole('dialog', { name: 'Period', exact: true }).waitFor().catch(() => problems.push('Back in the New period form does not lead to the list of periods'));
+
+    // Filtering a list that is scrolled down starts at the first row of the new list.
+    await page.goto(`${baseUrl}/transactions`, { waitUntil: 'load' });
+    await page.locator('#folio-main li [role="button"]').first().waitFor();
+    if (!(await page.evaluate(() => (scrollTo(0, 1500), scrollY)))) problems.push('the transactions fit the screen, so this check proves nothing');
+    await page.getByRole('button', { name: 'Filter list' }).tap();
+    await page.getByRole('dialog').getByRole('button', { name: 'Buy', exact: true }).tap();
+    await page.waitForFunction(() => scrollY === 0, undefined, { timeout: 3000 }).catch(() => problems.push('a filter set further down a list does not lead to its first row'));
   } catch (e) {
     problems.push(`phone inputs: ${e.message}`);
   }
@@ -1327,6 +1337,12 @@ async function checkTheme(browser, baseUrl, fileId, security) {
       await page.locator('[data-action="theme"]').click();
       await page.getByRole('radio', { name: 'Dark' }).check();
       await expectTheme('dark', 'chosen on a light device');
+      if (!phone) {
+        // The menu entry that opened the sheet is gone by now: the keyboard goes on at the button of the menu.
+        await page.keyboard.press('Escape');
+        const onMenuButton = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'Actions');
+        await waitUntil(onMenuButton, { timeout: 3000, interval: 50, label: 'the focus back on the ⋯ button' });
+      }
       await expectFirstPaint('dark', 'chosen on a light device');
     } catch (e) {
       problems.push(`theme: ${e instanceof Error ? e.message : String(e)}`);

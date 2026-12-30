@@ -4,7 +4,7 @@ import { BELOW_TABLET, matchesMedia } from '@/lib/breakpoints';
 /** True when a touch starting at `el` belongs to something that handles horizontal moves itself. */
 function ownsHorizontalGesture(el: Element | null): boolean {
   for (let n = el; n && n !== document.body; n = n.parentElement) {
-    if (n instanceof HTMLCanvasElement || n.matches('input, textarea, select, [role=dialog], [data-swipe-ignore]')) {
+    if (n instanceof HTMLCanvasElement || n.matches('input, textarea, select, [role=dialog], [role=listbox], [role=menu], [data-swipe-ignore]')) {
       return true;
     }
     if (n.scrollWidth > n.clientWidth + 1) {
@@ -17,7 +17,7 @@ function ownsHorizontalGesture(el: Element | null): boolean {
 
 /**
  * Horizontal swipe anywhere on the page (phones only) → previous / next page tab. Ignores gestures
- * that start on charts, horizontal scrollers, fields or open sheets, and mostly-vertical moves.
+ * that start on charts, horizontal scrollers, fields, open sheets, selects or menus, and mostly-vertical moves.
  */
 export function usePageSwipe(enabled: boolean, onSwipe: (direction: 1 | -1) => void): void {
   const handler = useRef(onSwipe);
