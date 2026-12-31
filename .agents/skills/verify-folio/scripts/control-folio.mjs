@@ -692,17 +692,20 @@ async function cmdBrowser(positional, flags) {
         };
         const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
         const accName = (el) => (el.getAttribute('aria-label') || el.textContent || '').replace(/\\s+/g, ' ').trim();
+        // A form field is named by its <label>, not by the value it shows.
+        const boxName = (el) => el.getAttribute('aria-label') || [...(el.labels || [])].map((l) => l.textContent || '').join(' ').replace(/\\s+/g, ' ').trim() || accName(el);
         const boxes = [...document.querySelectorAll('select, [role="combobox"]')].filter(visible);
-        const box = boxes.find((el) => accName(el).toLowerCase() === name)
+        const box = boxes.find((el) => boxName(el).toLowerCase() === name)
+          || boxes.find((el) => boxName(el).toLowerCase().includes(name))
           || boxes.find((el) => accName(el).toLowerCase().includes(name));
-        if (!box) return { ok: false, error: 'Combobox not found', sample: boxes.map(accName) };
+        if (!box) return { ok: false, error: 'Combobox not found', sample: boxes.map(boxName) };
         if (box.tagName === 'SELECT') {
           const opt = [...box.options].find((o) => o.text.trim().toLowerCase() === option)
             || [...box.options].find((o) => o.text.toLowerCase().includes(option));
           if (!opt) return { ok: false, error: 'Option not found', options: [...box.options].map((o) => o.text) };
           box.value = opt.value;
           box.dispatchEvent(new Event('change', { bubbles: true }));
-          return { ok: true, combobox: accName(box), selected: opt.text.trim() };
+          return { ok: true, combobox: boxName(box), selected: opt.text.trim() };
         }
         box.scrollIntoView({ block: 'center' });
         let opts = [];
@@ -724,7 +727,7 @@ async function cmdBrowser(positional, flags) {
         const before = text(box);
         opt.click();
         await waitFor(() => text(box) !== before, 1000);
-        return { ok: true, combobox: accName(box), selected: text(opt), value: text(box) };
+        return { ok: true, combobox: boxName(box), selected: text(opt), value: text(box) };
       })()`);
       if (!result.ok) {
         console.error(JSON.stringify(result, null, 2));
