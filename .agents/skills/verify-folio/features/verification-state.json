@@ -1,6 +1,6 @@
 {
   "_doc": "Nightly gardening state, see ../../maintain-verification/SKILL.md (Nightly mode). sources: paths whose changes make a feature due; verified: last nightly verification (UTC date + main commit). lastRun: main commit the last nightly run looked at.",
-  "lastRun": "2f8e6883586bf5b191b4c7442d3efc8de45b3463",
+  "lastRun": "b003c4948f17dad0155f3b324a50bdb81c19bcf5",
   "features": {
     "accounts-and-depots": {
       "sources": [
@@ -68,8 +68,8 @@
         "backend/src/main/java/dev/folio/core/report/TaxonomyReports.java"
       ],
       "verified": {
-        "date": "2026-12-29",
-        "commit": "f3fc9e7ad92b16bdc3c980e72900de3b21465c2b"
+        "date": "2027-01-01",
+        "commit": "b003c4948f17dad0155f3b324a50bdb81c19bcf5"
       }
     },
     "eod-quote-update-and-reload": {
@@ -82,8 +82,8 @@
         "frontend/src/components/layout/LoginScreen.tsx"
       ],
       "verified": {
-        "date": "2026-12-29",
-        "commit": "f3fc9e7ad92b16bdc3c980e72900de3b21465c2b"
+        "date": "2027-01-01",
+        "commit": "b003c4948f17dad0155f3b324a50bdb81c19bcf5"
       }
     },
     "first-start": {
@@ -103,8 +103,8 @@
         "backend/src/main/java/dev/folio/core/report/InstrumentReports.java"
       ],
       "verified": {
-        "date": "2026-12-28",
-        "commit": "0863a3a0aea1738d850e437c667888e8c839fd41"
+        "date": "2027-01-01",
+        "commit": "b003c4948f17dad0155f3b324a50bdb81c19bcf5"
       }
     },
     "mcp-and-import": {
@@ -142,8 +142,8 @@
         "backend/src/main/java/dev/folio/service/AccountingRulesService.java"
       ],
       "verified": {
-        "date": "2026-12-28",
-        "commit": "0863a3a0aea1738d850e437c667888e8c839fd41"
+        "date": "2027-01-01",
+        "commit": "b003c4948f17dad0155f3b324a50bdb81c19bcf5"
       }
     },
     "trades": {
