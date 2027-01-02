@@ -1,6 +1,6 @@
 {
   "_doc": "Nightly gardening state, see ../../maintain-verification/SKILL.md (Nightly mode). sources: paths whose changes make a feature due; verified: last nightly verification (UTC date + main commit). lastRun: main commit the last nightly run looked at.",
-  "lastRun": "b003c4948f17dad0155f3b324a50bdb81c19bcf5",
+  "lastRun": "889b6d2b4093b93d83d5e4a93dc4988037b22d42",
   "features": {
     "accounts-and-depots": {
       "sources": [
@@ -10,8 +10,8 @@
         "backend/src/main/java/dev/folio/core/report/AccountReports.java"
       ],
       "verified": {
-        "date": "2026-12-30",
-        "commit": "f471131f18fe945c67a2bf732a7d1b3633d24a3c"
+        "date": "2027-01-02",
+        "commit": "889b6d2b4093b93d83d5e4a93dc4988037b22d42"
       }
     },
     "agent-write-api": {
@@ -22,8 +22,8 @@
         "backend/src/main/java/dev/folio/api/mcp/"
       ],
       "verified": {
-        "date": "2026-12-30",
-        "commit": "f471131f18fe945c67a2bf732a7d1b3633d24a3c"
+        "date": "2027-01-02",
+        "commit": "889b6d2b4093b93d83d5e4a93dc4988037b22d42"
       }
     },
     "dashboard-overview": {
@@ -117,8 +117,8 @@
         "backend/src/main/java/dev/folio/api/mcp/"
       ],
       "verified": {
-        "date": "2026-12-29",
-        "commit": "f3fc9e7ad92b16bdc3c980e72900de3b21465c2b"
+        "date": "2027-01-02",
+        "commit": "889b6d2b4093b93d83d5e4a93dc4988037b22d42"
       }
     },
     "quote-sources-and-notices": {
@@ -131,8 +131,8 @@
         "backend/src/main/java/dev/folio/api/QuoteSourceRoutes.java"
       ],
       "verified": {
-        "date": "2026-12-29",
-        "commit": "f3fc9e7ad92b16bdc3c980e72900de3b21465c2b"
+        "date": "2027-01-02",
+        "commit": "889b6d2b4093b93d83d5e4a93dc4988037b22d42"
       }
     },
     "settings": {
