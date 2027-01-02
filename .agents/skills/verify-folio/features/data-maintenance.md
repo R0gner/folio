@@ -44,7 +44,7 @@ Preconditions:
 - **Security from the online search.** The smoke (`npm run e2e -- --only /data/securities`) types shares, searches from `Security` with mocked sources, creates the security and finds the mask with both; Back then leaves the mask, not into the search.
 - **Transfer with exchange rate.** New booking, `Type` `Transfer`, `From account` `Deposit Account`, `To account` `Foreign Currency Accounts USD`: an `Exchange rate (USD per EUR)` field appears; type `1.1` and `100` into `Amount (EUR)`, `Create`. The USD account gains $110.
 - **From a sheet.** On `/transactions`, open a row, click `Edit` in the sheet: the mask opens on that booking.
-- **Phone 375x812.** On `/accounts/{uuid}` tap `More`: the sheet starts with `New transaction`, `Edit account`, … above `Import`. `Edit account` shows only the editor; the header back button returns to the statement. On `/data/transactions/new` scrolled to the end, the `Create` button's bottom stays at the viewport bottom; `horizontalOverflow` is `false`.
+- **Phone 375x812.** On `/accounts/{uuid}` tap `More`: the sheet starts with `New transaction`, `Manage accounts & depots`, … above `Import`. On `/data/transactions/new` scrolled to the end, the `Create` button's bottom stays at the viewport bottom; `horizontalOverflow` is `false`.
 - **Read-only.** With `FOLIO_READ_ONLY=true` the ⋯ button does not render and the `More` sheet has no edit entries.
 - **Proof.** Capture `$CTRL browser snapshot --aria --path "$EVIDENCE_DIR/data.aria.txt"` and `$CTRL browser screenshot --path "$EVIDENCE_DIR/data.png"`.
 
